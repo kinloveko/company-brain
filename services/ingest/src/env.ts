@@ -5,6 +5,7 @@ const schema = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
+  DATABASE_URL: z.string().url(),
 });
 
 const result = schema.safeParse(process.env);

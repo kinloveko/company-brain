@@ -33,6 +33,7 @@ export const githubWebhookRoutes: FastifyPluginAsync = async (app) => {
     const { action, issue } = parsed.data;
     const externalId = String(issue.id);
     log.info({ msg: "received", externalId, action });
+    log.info({ msg: "validated", externalId, action });
 
     // 3. Ignore unhandled actions
     if (!HANDLED_ACTIONS.has(action)) {
@@ -83,7 +84,7 @@ export const githubWebhookRoutes: FastifyPluginAsync = async (app) => {
       }
 
       await client.query("COMMIT");
-      log.info({ msg: "stored", externalId });
+      log.info({ msg: "stored", externalId, action });
     } catch (err) {
       await client.query("ROLLBACK");
       log.error({ msg: "upsert failed", externalId, err });
@@ -92,7 +93,6 @@ export const githubWebhookRoutes: FastifyPluginAsync = async (app) => {
       client.release();
     }
 
-    log.info({ msg: "validated", externalId, action });
     return reply.status(200).send({ ok: true });
   });
 };

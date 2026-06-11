@@ -18,7 +18,7 @@ export function buildApp() {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  app.register(rawBody, { global: false, encoding: "utf8", runFirst: true });
+  app.register(rawBody, { global: true, encoding: "utf8", runFirst: true });
 
   app.register(healthRoutes);
   app.register(githubWebhookRoutes);

@@ -1,0 +1,16 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: brain
+    ports: ["5432:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  adminer:
+    image: adminer
+    ports: ["8080:8080"]
+volumes:
+  dbdata:

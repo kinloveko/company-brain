@@ -1,0 +1,12 @@
+import { buildApp } from "./app.js";
+import { env } from "./env.js";
+
+const app = buildApp();
+
+try {
+  await app.listen({ port: env.PORT, host: "0.0.0.0" });
+  app.log.info({ source: "ingest", port: env.PORT, msg: "Server started" });
+} catch (err) {
+  app.log.error({ source: "ingest", err, msg: "Failed to start server" });
+  process.exit(1);
+}

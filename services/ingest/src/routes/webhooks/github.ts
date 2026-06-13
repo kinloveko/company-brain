@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { db } from "../../db.js";
 import { env } from "../../env.js";
+import { mapIssueEvent } from "../../lib/github-mapper.js";
 import { verifyGithubSignature } from "../../lib/hmac.js";
 import { IssueEventSchema } from "../../schemas/github.js";
 
@@ -41,45 +42,39 @@ export const githubWebhookRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // 4. Upsert in transaction
+    const { issueNode, personNode, edge } = mapIssueEvent(parsed.data);
     const client = await db.connect();
     try {
       await client.query("BEGIN");
 
-      const issueProps = {
-        number: issue.number,
-        html_url: issue.html_url,
-        state: issue.state,
-        body: issue.body,
-      };
       const { rows: issueRows } = await client.query<{ id: string }>(
         `INSERT INTO nodes (source, external_id, type, label, properties)
-         VALUES ($1, $2, 'pull_request', $3, $4)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (source, external_id)
          DO UPDATE SET label = EXCLUDED.label, properties = EXCLUDED.properties, updated_at = now()
          RETURNING id`,
-        ["github", externalId, issue.title, JSON.stringify(issueProps)],
+        [issueNode.source, issueNode.externalId, issueNode.type, issueNode.label, JSON.stringify(issueNode.properties)],
       );
       const issueNodeId = issueRows[0]?.id;
       if (issueNodeId === undefined) throw new Error("issue upsert returned no id");
 
-      if (issue.assignee !== null) {
-        const personProps = { login: issue.assignee.login, avatar_url: issue.assignee.avatar_url };
+      if (personNode !== null && edge !== null) {
         const { rows: personRows } = await client.query<{ id: string }>(
           `INSERT INTO nodes (source, external_id, type, label, properties)
-           VALUES ($1, $2, 'person', $3, $4)
+           VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (source, external_id)
            DO UPDATE SET label = EXCLUDED.label, properties = EXCLUDED.properties, updated_at = now()
            RETURNING id`,
-          ["github", String(issue.assignee.id), issue.assignee.login, JSON.stringify(personProps)],
+          [personNode.source, personNode.externalId, personNode.type, personNode.label, JSON.stringify(personNode.properties)],
         );
         const personNodeId = personRows[0]?.id;
         if (personNodeId === undefined) throw new Error("person upsert returned no id");
 
         await client.query(
           `INSERT INTO edges (from_id, to_id, type)
-           VALUES ($1, $2, 'assigned_to')
+           VALUES ($1, $2, $3)
            ON CONFLICT (from_id, to_id, type) DO NOTHING`,
-          [issueNodeId, personNodeId],
+          [issueNodeId, personNodeId, edge.type],
         );
       }
 

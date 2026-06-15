@@ -7,13 +7,15 @@
     "build": "tsc",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "poll:gcal": "tsx src/jobs/gcal-poll.ts"
   },
   "dependencies": {
     "@fastify/type-provider-zod": "^1.0.0",
     "dotenv": "^17.4.2",
     "fastify": "^5.5.0",
     "fastify-raw-body": "^5.0.0",
+    "googleapis": "^173.0.0",
     "pg": "^8.21.0",
     "zod": "^4.2.0"
   },

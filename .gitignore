@@ -145,3 +145,8 @@ vite.config.ts.timestamp-*
 # Python
 __pycache__/
 .venv/
+
+# Google Calendar OAuth credentials and sync state
+services/ingest/gcal-credentials.json
+services/ingest/gcal-token.json
+services/ingest/gcal-sync-cursor.json

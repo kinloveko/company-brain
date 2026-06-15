@@ -6,6 +6,7 @@ const schema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
   DATABASE_URL: z.string().url(),
+  REDIS_URL: z.string().url(),
   GITHUB_WEBHOOK_SECRET: z.string().min(1),
   JIRA_WEBHOOK_SECRET: z.string().min(1),
 });

@@ -7,6 +7,7 @@ const schema = z.object({
     .default("info"),
   DATABASE_URL: z.string().url(),
   GITHUB_WEBHOOK_SECRET: z.string().min(1),
+  JIRA_WEBHOOK_SECRET: z.string().min(1),
 });
 
 const result = schema.safeParse(process.env);

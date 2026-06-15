@@ -1,27 +1,10 @@
+import type { GraphPayload } from "./adapter.js";
 import type { IssueEvent } from "../schemas/github.js";
 
-export interface NodeParams {
-  source: string;
-  externalId: string;
-  type: string;
-  label: string;
-  properties: Record<string, unknown>;
-}
-
-export interface EdgeParams {
-  type: string;
-}
-
-export interface MappedIssueEvent {
-  issueNode: NodeParams;
-  personNode: NodeParams | null;
-  edge: EdgeParams | null;
-}
-
-export function mapIssueEvent(event: IssueEvent): MappedIssueEvent {
+export function mapIssueEvent(event: IssueEvent): GraphPayload {
   const { issue } = event;
 
-  const issueNode: NodeParams = {
+  const issueNode = {
     source: "github",
     externalId: String(issue.id),
     type: "issue",
@@ -35,10 +18,10 @@ export function mapIssueEvent(event: IssueEvent): MappedIssueEvent {
   };
 
   if (issue.assignee === null) {
-    return { issueNode, personNode: null, edge: null };
+    return { nodes: [issueNode], edges: [] };
   }
 
-  const personNode: NodeParams = {
+  const personNode = {
     source: "github",
     externalId: String(issue.assignee.id),
     type: "person",
@@ -49,5 +32,8 @@ export function mapIssueEvent(event: IssueEvent): MappedIssueEvent {
     },
   };
 
-  return { issueNode, personNode, edge: { type: "assigned_to" } };
+  return {
+    nodes: [issueNode, personNode],
+    edges: [{ fromExternalId: issueNode.externalId, toExternalId: personNode.externalId, type: "assigned_to" }],
+  };
 }

@@ -1,9 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
+import { GithubAdapter } from "../../adapters/github.js";
 import { db } from "../../db.js";
 import { env } from "../../env.js";
-import { mapIssueEvent } from "../../lib/github-mapper.js";
-import { verifyGithubSignature } from "../../lib/hmac.js";
-import { IssueEventSchema } from "../../schemas/github.js";
+
+const githubAdapter = new GithubAdapter(env.GITHUB_WEBHOOK_SECRET);
 
 const HANDLED_ACTIONS = new Set([
   "opened", "edited", "closed", "reopened", "assigned", "unassigned",
@@ -14,25 +14,21 @@ export const githubWebhookRoutes: FastifyPluginAsync = async (app) => {
     const log = request.log.child({ source: "github" });
 
     // 1. HMAC verify — before any parsing
-    const sigHeader = request.headers["x-hub-signature-256"];
-    if (typeof sigHeader !== "string") {
-      log.warn({ msg: "missing signature" });
-      return reply.status(401).send({ error: "missing signature" });
-    }
     const rawBody = (request as unknown as { rawBody: Buffer }).rawBody;
-    if (!verifyGithubSignature(env.GITHUB_WEBHOOK_SECRET, rawBody, sigHeader)) {
+    if (!githubAdapter.verify(rawBody, request.headers)) {
       log.warn({ msg: "invalid signature" });
       return reply.status(401).send({ error: "invalid signature" });
     }
 
-    // 2. Zod parse
-    const parsed = IssueEventSchema.safeParse(request.body);
+    // 2. Parse + validate
+    const parsed = githubAdapter.parse(request.body);
     if (!parsed.success) {
-      log.warn({ msg: "invalid payload", errors: parsed.error.flatten().fieldErrors });
+      log.warn({ msg: "invalid payload", errors: parsed.errors });
       return reply.status(400).send({ error: "invalid payload" });
     }
-    const { action, issue } = parsed.data;
-    const externalId = String(issue.id);
+
+    const { action } = parsed.data;
+    const externalId = String(parsed.data.issue.id);
     log.info({ msg: "received", externalId, action });
     log.info({ msg: "validated", externalId, action });
 
@@ -41,40 +37,38 @@ export const githubWebhookRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(200).send({ ok: true });
     }
 
-    // 4. Upsert in transaction
-    const { issueNode, personNode, edge } = mapIssueEvent(parsed.data);
+    // 4. Build graph + upsert in transaction
+    const { nodes, edges } = githubAdapter.toGraph(parsed.data);
     const client = await db.connect();
     try {
       await client.query("BEGIN");
 
-      const { rows: issueRows } = await client.query<{ id: string }>(
-        `INSERT INTO nodes (source, external_id, type, label, properties)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (source, external_id)
-         DO UPDATE SET label = EXCLUDED.label, properties = EXCLUDED.properties, updated_at = now()
-         RETURNING id`,
-        [issueNode.source, issueNode.externalId, issueNode.type, issueNode.label, JSON.stringify(issueNode.properties)],
-      );
-      const issueNodeId = issueRows[0]?.id;
-      if (issueNodeId === undefined) throw new Error("issue upsert returned no id");
-
-      if (personNode !== null && edge !== null) {
-        const { rows: personRows } = await client.query<{ id: string }>(
+      const uuidByExternalId = new Map<string, string>();
+      for (const node of nodes) {
+        const { rows } = await client.query<{ id: string }>(
           `INSERT INTO nodes (source, external_id, type, label, properties)
            VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (source, external_id)
            DO UPDATE SET label = EXCLUDED.label, properties = EXCLUDED.properties, updated_at = now()
            RETURNING id`,
-          [personNode.source, personNode.externalId, personNode.type, personNode.label, JSON.stringify(personNode.properties)],
+          [node.source, node.externalId, node.type, node.label, JSON.stringify(node.properties)],
         );
-        const personNodeId = personRows[0]?.id;
-        if (personNodeId === undefined) throw new Error("person upsert returned no id");
+        const id = rows[0]?.id;
+        if (id === undefined) throw new Error(`node upsert returned no id for externalId=${node.externalId}`);
+        uuidByExternalId.set(node.externalId, id);
+      }
 
+      for (const edge of edges) {
+        const fromId = uuidByExternalId.get(edge.fromExternalId);
+        const toId = uuidByExternalId.get(edge.toExternalId);
+        if (fromId === undefined || toId === undefined) {
+          throw new Error(`edge references unknown externalId: ${edge.fromExternalId} → ${edge.toExternalId}`);
+        }
         await client.query(
           `INSERT INTO edges (from_id, to_id, type)
            VALUES ($1, $2, $3)
            ON CONFLICT (from_id, to_id, type) DO NOTHING`,
-          [issueNodeId, personNodeId, edge.type],
+          [fromId, toId, edge.type],
         );
       }
 

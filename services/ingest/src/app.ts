@@ -7,6 +7,7 @@ import rawBody from "fastify-raw-body";
 import { env } from "./env.js";
 import { healthRoutes } from "./routes/health.js";
 import { githubWebhookRoutes } from "./routes/webhooks/github.js";
+import { jiraWebhookRoutes } from "./routes/webhooks/jira.js";
 
 export function buildApp() {
   const app = Fastify({
@@ -22,6 +23,7 @@ export function buildApp() {
 
   app.register(healthRoutes);
   app.register(githubWebhookRoutes);
+  app.register(jiraWebhookRoutes);
 
   return app;
 }

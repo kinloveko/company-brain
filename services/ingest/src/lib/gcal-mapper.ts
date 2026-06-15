@@ -5,7 +5,7 @@ export function mapGCalEvent(event: GCalEvent): GraphPayload {
   const eventNode: GraphNode = {
     source: "gcal",
     externalId: event.id,
-    type: "event",
+    type: "meeting",
     label: event.summary ?? "(no title)",
     properties: {
       start: event.start.dateTime ?? event.start.date ?? null,

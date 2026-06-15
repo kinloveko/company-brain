@@ -39,13 +39,13 @@ edges in the `nodes` / `edges` tables.
 
 | Event type | Trigger | Nodes produced | Edges |
 |---|---|---|---|
-| push notification (Events resource) | `updated` | `event` (the calendar event), `person` per attendee | `event` → `attended_by` → `person` |
+| push notification (Events resource) | `updated` | `meeting` (the calendar event), `person` per attendee | `meeting` → `attended_by` → `person` |
 
 **Node fields:**
 
 | Node type | `label` | Notable `properties` keys |
 |---|---|---|
-| `event` | `event.summary` | `start`, `end`, `htmlLink`, `status` |
+| `meeting` | `event.summary` | `start`, `end`, `htmlLink`, `status` |
 | `person` | `attendee.displayName \|\| attendee.email` | `email`, `responseStatus` |
 
 ---

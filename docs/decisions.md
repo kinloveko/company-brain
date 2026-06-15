@@ -24,3 +24,17 @@ Use two generic columns:
 
 **Trade-off:**
 Source-specific fields inside `properties` are not type-enforced at the DB level. This is acceptable because all writes go through zod-validated mappers (`src/lib/github-mapper.ts`, future Jira/gcal equivalents) which enforce shape before insert.
+
+---
+
+## Backfill — GCal node type: `event` → `meeting`
+
+GCal event nodes were initially stored with `type = 'event'`. The canonical type per `docs/schema-mapping.md` is `'meeting'`. Any environment where `npm run poll:gcal` was run before this fix was applied needs the following one-off SQL:
+
+```sql
+UPDATE nodes
+SET type = 'meeting', updated_at = now()
+WHERE source = 'gcal' AND type = 'event';
+```
+
+No migration file — the GCal poller had not been connected to a live calendar in any known environment at the time of the fix.

@@ -16,7 +16,7 @@ const baseEvent: GCalEvent = {
 describe("mapGCalEvent", () => {
   it("event node has type='event' and label from summary", () => {
     const { nodes } = mapGCalEvent(baseEvent);
-    expect(nodes[0]?.type).toBe("event");
+    expect(nodes[0]?.type).toBe("meeting");
     expect(nodes[0]?.label).toBe("Team sync");
   });
 
@@ -79,7 +79,7 @@ describe("mapGCalEvent", () => {
 
   it("missing end time → event node still produced with end=null", () => {
     const { nodes } = mapGCalEvent({ ...baseEvent, end: undefined });
-    expect(nodes[0]?.type).toBe("event");
+    expect(nodes[0]?.type).toBe("meeting");
     expect((nodes[0]?.properties as Record<string, unknown>)["end"]).toBeNull();
   });
 

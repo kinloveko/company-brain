@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
-from src.embed import BATCH_SIZE, embed_texts
+from src.embedder import VoyageEmbedder
 
 
 def _fake_embed_result(n: int) -> MagicMock:
@@ -11,10 +11,14 @@ def _fake_embed_result(n: int) -> MagicMock:
     return result
 
 
+BATCH_SIZE = VoyageEmbedder.BATCH_SIZE
+
+
 @patch("voyageai.Client")
 def test_empty_input_makes_no_api_call(mock_client_class: MagicMock) -> None:
-    result = embed_texts([])
-    mock_client_class.assert_not_called()
+    embedder = VoyageEmbedder(api_key="test-key")
+    result = embedder.embed([])
+    mock_client_class.return_value.embed.assert_not_called()
     assert result == []
 
 
@@ -23,10 +27,23 @@ def test_single_batch(mock_client_class: MagicMock) -> None:
     mock_client = mock_client_class.return_value
     mock_client.embed.return_value = _fake_embed_result(3)
 
-    result = embed_texts(["a", "b", "c"])
+    embedder = VoyageEmbedder(api_key="test-key")
+    result = embedder.embed(["a", "b", "c"])
 
     assert mock_client.embed.call_count == 1
     assert len(result) == 3
+
+
+@patch("voyageai.Client")
+def test_correct_model_is_used(mock_client_class: MagicMock) -> None:
+    mock_client = mock_client_class.return_value
+    mock_client.embed.return_value = _fake_embed_result(1)
+
+    embedder = VoyageEmbedder(api_key="test-key")
+    embedder.embed(["hello"])
+
+    _, kwargs = mock_client.embed.call_args
+    assert kwargs.get("model") == VoyageEmbedder.MODEL
 
 
 @patch("voyageai.Client")
@@ -39,12 +56,13 @@ def test_batching_splits_at_batch_size(mock_client_class: MagicMock) -> None:
     ]
 
     texts = ["text"] * (BATCH_SIZE * 2 + 1)
-    result = embed_texts(texts)
+    embedder = VoyageEmbedder(api_key="test-key")
+    result = embedder.embed(texts)
 
     assert mock_client.embed.call_count == 3
     assert len(result) == len(texts)
-    for call in mock_client.embed.call_args_list:
-        batch_arg: list[str] = call.args[0]
+    for c in mock_client.embed.call_args_list:
+        batch_arg: list[str] = c.args[0]
         assert len(batch_arg) <= BATCH_SIZE
 
 
@@ -53,7 +71,8 @@ def test_exact_batch_boundary(mock_client_class: MagicMock) -> None:
     mock_client = mock_client_class.return_value
     mock_client.embed.return_value = _fake_embed_result(BATCH_SIZE)
 
-    result = embed_texts(["x"] * BATCH_SIZE)
+    embedder = VoyageEmbedder(api_key="test-key")
+    result = embedder.embed(["x"] * BATCH_SIZE)
 
     assert mock_client.embed.call_count == 1
     assert len(result) == BATCH_SIZE
@@ -70,7 +89,8 @@ def test_result_order_preserved(mock_client_class: MagicMock) -> None:
     second_result.embeddings = second_batch
     mock_client.embed.side_effect = [first_result, second_result]
 
-    result = embed_texts(["x"] * (BATCH_SIZE + 5))
+    embedder = VoyageEmbedder(api_key="test-key")
+    result = embedder.embed(["x"] * (BATCH_SIZE + 5))
 
     assert result[:BATCH_SIZE] == first_batch
     assert result[BATCH_SIZE:] == second_batch

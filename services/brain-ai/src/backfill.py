@@ -3,7 +3,7 @@ from __future__ import annotations
 import psycopg
 import structlog
 
-from src.embed import embed_texts
+from src.embedder import VoyageEmbedder
 from src.env import settings
 
 log: structlog.BoundLogger = structlog.get_logger()
@@ -17,6 +17,8 @@ def _node_text(label: str, properties: dict[str, object]) -> str:
 
 
 def run() -> None:
+    embedder = VoyageEmbedder(settings.VOYAGE_API_KEY)
+
     with psycopg.connect(settings.DATABASE_URL) as conn:
         rows = conn.execute(
             "SELECT id, label, properties FROM nodes WHERE embedding IS NULL ORDER BY created_at"
@@ -38,7 +40,7 @@ def run() -> None:
             ids.append(node_id)
             texts.append(_node_text(label, props))
 
-        embeddings = embed_texts(texts)
+        embeddings = embedder.embed(texts)
 
         for node_id, embedding in zip(ids, embeddings):
             vector_str = "[" + ",".join(str(v) for v in embedding) + "]"

@@ -38,3 +38,21 @@ WHERE source = 'gcal' AND type = 'event';
 ```
 
 No migration file — the GCal poller had not been connected to a live calendar in any known environment at the time of the fix.
+
+---
+
+## ADR-002 — embedding dimension: vector(1024) via voyage-3
+
+**Status:** Accepted
+
+**Context:**
+`nodes.embedding` was initially declared as `vector(1536)`, matching OpenAI `text-embedding-ada-002` and the legacy `voyage-large-2` model. Confirmed at integration time that `voyage-3` (the current Voyage AI model) outputs 1024-dim vectors.
+
+**Decision:**
+Migration `003_embedding_dim.sql` alters the column to `vector(1024)`. `VoyageEmbedder.MODEL = "voyage-3"` is the single place the model name lives.
+
+**Why safe:**
+The `embedding` column was NULL on all rows — backfill had not run — so no data was lost.
+
+**Trade-off:**
+1024 dims vs 1536: slightly less representational capacity, but voyage-3 is a newer model with better quality-per-dimension than voyage-large-2 (deprecated).

@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import uuid
+from unittest.mock import MagicMock, patch
+
+from src.rag import (
+    AnswerResponse,
+    ContextNode,
+    RawAnswer,
+    Relationship,
+    answer,
+)
+from src.search import SearchResult
+
+
+def _seed(node_id: str) -> SearchResult:
+    return SearchResult(
+        id=node_id,
+        source="github",
+        type="pull_request",
+        label="Fix login bug",
+        score=0.9,
+        properties={},
+    )
+
+
+def _ctx_node(node_id: str, label: str = "Fix login bug") -> ContextNode:
+    return ContextNode(id=node_id, source="github", type="pull_request", label=label)
+
+
+def test_no_seeds_returns_idk_without_calling_llm() -> None:
+    llm = MagicMock()
+    with patch("src.rag.search", return_value=[]):
+        result = answer("anything", MagicMock(), llm, "postgresql://test")
+
+    assert result.sources == []
+    assert "don't have enough information" in result.answer
+    llm.answer.assert_not_called()
+
+
+def test_empty_subgraph_returns_idk_without_calling_llm() -> None:
+    llm = MagicMock()
+    seed_id = str(uuid.uuid4())
+    with (
+        patch("src.rag.search", return_value=[_seed(seed_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([], [])),
+    ):
+        result = answer("q", MagicMock(), llm, "postgresql://test")
+
+    assert result.answer.startswith("I don't")
+    assert result.sources == []
+    llm.answer.assert_not_called()
+
+
+def test_valid_citation_is_returned() -> None:
+    node_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(answer="It fixes login.", cited_node_ids=[node_id])
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([_ctx_node(node_id)], [])),
+    ):
+        result = answer("q", MagicMock(), llm, "postgresql://test")
+
+    assert result.answer == "It fixes login."
+    assert len(result.sources) == 1
+    assert result.sources[0].id == node_id
+    assert result.sources[0].label == "Fix login bug"
+
+
+def test_hallucinated_citation_is_filtered_out() -> None:
+    real_id = str(uuid.uuid4())
+    fake_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(
+        answer="Answer", cited_node_ids=[fake_id, real_id, real_id]
+    )
+
+    with (
+        patch("src.rag.search", return_value=[_seed(real_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([_ctx_node(real_id)], [])),
+    ):
+        result = answer("q", MagicMock(), llm, "postgresql://test")
+
+    assert [s.id for s in result.sources] == [real_id]
+
+
+def test_refusal_returns_idk() -> None:
+    node_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = None
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([_ctx_node(node_id)], [])),
+    ):
+        result = answer("q", MagicMock(), llm, "postgresql://test")
+
+    assert isinstance(result, AnswerResponse)
+    assert result.sources == []
+    assert result.answer.startswith("I don't")
+
+
+def test_relationships_appear_in_prompt() -> None:
+    node_id = str(uuid.uuid4())
+    other_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(answer="ok", cited_node_ids=[])
+    rel = Relationship(from_label="Alice", relation="authored", to_label="Fix login bug")
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch(
+            "src.rag._fetch_subgraph",
+            return_value=([_ctx_node(node_id), _ctx_node(other_id, "Alice")], [rel]),
+        ),
+    ):
+        answer("Who fixed login?", MagicMock(), llm, "postgresql://test")
+
+    _system, prompt = llm.answer.call_args.args
+    assert "Alice --authored--> Fix login bug" in prompt
+    assert f"[{node_id}]" in prompt

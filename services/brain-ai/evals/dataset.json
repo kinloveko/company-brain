@@ -1,0 +1,104 @@
+[
+  {
+    "id": "f01",
+    "question": "Who reported the Jira ticket KAN-7?",
+    "type": "factual",
+    "expected_any": ["Kenneth Dela Cruz", "Kenneth"]
+  },
+  {
+    "id": "f02",
+    "question": "Who reported Jira ticket KAN-6?",
+    "type": "factual",
+    "expected_any": ["Kenneth Dela Cruz", "Kenneth"]
+  },
+  {
+    "id": "f03",
+    "question": "What is the status of KAN-7?",
+    "type": "factual",
+    "expected_any": ["To Do"]
+  },
+  {
+    "id": "f04",
+    "question": "What is the status of KAN-6?",
+    "type": "factual",
+    "expected_any": ["To Do"]
+  },
+  {
+    "id": "f05",
+    "question": "What is the priority of ticket KAN-6?",
+    "type": "factual",
+    "expected_any": ["Medium"]
+  },
+  {
+    "id": "f06",
+    "question": "What is the priority of ticket KAN-7?",
+    "type": "factual",
+    "expected_any": ["Medium"]
+  },
+  {
+    "id": "f07",
+    "question": "What is the title of Jira ticket KAN-6?",
+    "type": "factual",
+    "expected_any": ["Testing ticket"]
+  },
+  {
+    "id": "f08",
+    "question": "What is the Jira key of the ticket titled 'Brain:Ticket for queue'?",
+    "type": "factual",
+    "expected_any": ["KAN-7"]
+  },
+  {
+    "id": "f09",
+    "question": "Is the GitHub issue 'Brain with queue' open or closed?",
+    "type": "factual",
+    "expected_any": ["open"]
+  },
+  {
+    "id": "f10",
+    "question": "What is the GitHub issue number for 'Brain with queue'?",
+    "type": "factual",
+    "expected_any": ["6"]
+  },
+  {
+    "id": "f11",
+    "question": "Name a Jira ticket reported by Kenneth Dela Cruz.",
+    "type": "factual",
+    "expected_any": ["KAN-6", "KAN-7", "Testing ticket", "Brain:Ticket for queue"]
+  },
+  {
+    "id": "f12",
+    "question": "What calendar meeting is about the queue?",
+    "type": "factual",
+    "expected_any": ["Brain: Calendar queue", "Calendar queue"]
+  },
+  {
+    "id": "a01",
+    "question": "Who is assigned to KAN-7?",
+    "type": "abstention"
+  },
+  {
+    "id": "a02",
+    "question": "What is the priority of ticket KAN-99?",
+    "type": "abstention"
+  },
+  {
+    "id": "a03",
+    "question": "Who attended the 'testing brain' meeting?",
+    "type": "abstention"
+  },
+  {
+    "id": "a04",
+    "question": "What is Kenneth Dela Cruz's email address?",
+    "type": "abstention"
+  },
+  {
+    "id": "a05",
+    "question": "When is the sprint planning meeting scheduled?",
+    "type": "abstention"
+  },
+  {
+    "id": "a06",
+    "question": "Who closed the GitHub issue 'Brain with queue'?",
+    "type": "abstention"
+  }
+]

@@ -5,7 +5,7 @@ from typing import Any, Protocol
 import anthropic
 import psycopg
 import structlog
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.embedder import Embedder
 from src.search import search
@@ -28,11 +28,25 @@ class RawAnswer(BaseModel):
     cited_node_ids: list[str]
 
 
+_PROP_KEYS = (
+    "key",
+    "status",
+    "priority",
+    "number",
+    "state",
+    "start",
+    "end",
+    "description",
+    "body",
+)
+
+
 class ContextNode(BaseModel):
     id: str
     source: str
     type: str
     label: str
+    properties: dict[str, object] = Field(default_factory=dict)
 
 
 class Relationship(BaseModel):
@@ -104,12 +118,17 @@ def _fetch_subgraph(
         return [], []
 
     node_rows = conn.execute(
-        "SELECT id, source, type, label FROM nodes WHERE id = ANY(%s::uuid[])",
+        "SELECT id, source, type, label, properties "
+        "FROM nodes WHERE id = ANY(%s::uuid[])",
         (ids,),
     ).fetchall()
     nodes = [
         ContextNode(
-            id=str(r[0]), source=str(r[1]), type=str(r[2]), label=str(r[3])
+            id=str(r[0]),
+            source=str(r[1]),
+            type=str(r[2]),
+            label=str(r[3]),
+            properties=r[4] if isinstance(r[4], dict) else {},
         )
         for r in node_rows
     ]
@@ -131,12 +150,31 @@ def _fetch_subgraph(
     return nodes, rels
 
 
+def _format_props(props: dict[str, object]) -> str:
+    parts: list[str] = []
+    for key in _PROP_KEYS:
+        value = props.get(key)
+        if value is None:
+            continue
+        text = str(value).strip()
+        if not text:
+            continue
+        if len(text) > 200:
+            text = text[:200] + "..."
+        parts.append(f"{key}={text}")
+    return ", ".join(parts)
+
+
+def _node_line(n: ContextNode) -> str:
+    base = f"[{n.id}] ({n.source}/{n.type}) {n.label}"
+    props = _format_props(n.properties)
+    return f"{base} — {props}" if props else base
+
+
 def _build_prompt(
     question: str, nodes: list[ContextNode], rels: list[Relationship]
 ) -> str:
-    node_lines = "\n".join(
-        f"[{n.id}] ({n.source}/{n.type}) {n.label}" for n in nodes
-    )
+    node_lines = "\n".join(_node_line(n) for n in nodes)
     rel_lines = (
         "\n".join(f"{r.from_label} --{r.relation}--> {r.to_label}" for r in rels)
         or "(none)"

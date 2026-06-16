@@ -24,8 +24,18 @@ def _seed(node_id: str) -> SearchResult:
     )
 
 
-def _ctx_node(node_id: str, label: str = "Fix login bug") -> ContextNode:
-    return ContextNode(id=node_id, source="github", type="pull_request", label=label)
+def _ctx_node(
+    node_id: str,
+    label: str = "Fix login bug",
+    properties: dict[str, object] | None = None,
+) -> ContextNode:
+    return ContextNode(
+        id=node_id,
+        source="github",
+        type="pull_request",
+        label=label,
+        properties=properties or {},
+    )
 
 
 def test_no_seeds_returns_idk_without_calling_llm() -> None:
@@ -126,3 +136,26 @@ def test_relationships_appear_in_prompt() -> None:
     _system, prompt = llm.answer.call_args.args
     assert "Alice --authored--> Fix login bug" in prompt
     assert f"[{node_id}]" in prompt
+
+
+def test_whitelisted_properties_appear_in_prompt() -> None:
+    node_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(answer="ok", cited_node_ids=[])
+    node = _ctx_node(
+        node_id,
+        "Brain:Ticket for queue",
+        {"key": "KAN-7", "status": "To Do", "avatarUrls": {"16x16": "x"}},
+    )
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([node], [])),
+    ):
+        answer("status of KAN-7?", MagicMock(), llm, "postgresql://test")
+
+    _system, prompt = llm.answer.call_args.args
+    assert "key=KAN-7" in prompt
+    assert "status=To Do" in prompt
+    assert "avatarUrls" not in prompt

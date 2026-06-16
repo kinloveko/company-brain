@@ -56,3 +56,32 @@ The `embedding` column was NULL on all rows — backfill had not run — so no d
 
 **Trade-off:**
 1024 dims vs 1536: slightly less representational capacity, but voyage-3 is a newer model with better quality-per-dimension than voyage-large-2 (deprecated).
+
+---
+
+## ADR-003 — MCP server is a thin proxy over brain-ai (no direct DB access)
+
+**Status:** Accepted
+
+**Context:**
+Milestone 4 adds `services/mcp-server` (TypeScript, stdio) exposing four tools to
+AI agents: `search_brain`, `ask_brain`, `get_entity_context`, `who_knows_about`.
+The graph and embeddings live behind `brain-ai` (Python). The MCP server could
+either query Postgres directly or call brain-ai over HTTP.
+
+**Decision:**
+The MCP server holds no DB connection. Every tool calls a brain-ai endpoint and
+zod-validates the response. Two new brain-ai endpoints back tools 3 and 4:
+- `POST /entity` — node lookup by label + 1-hop neighbors/edges (`get_entity_context`)
+- `POST /who-knows` — embed topic, match nodes, rank connected `person` nodes (`who_knows_about`)
+
+**Reasoning:**
+- Single source of truth for graph access, embeddings, and SQL safety lives in brain-ai
+- No duplicated DB credentials, connection pooling, or pgvector logic in a second language
+- Tool inputs and brain-ai responses both cross a validation boundary (zod), per the null-safety rules
+
+**Trade-off:**
+An extra network hop per tool call vs. direct DB access. Acceptable: brain-ai is
+local, the payloads are small, and the isolation keeps the MCP server stateless and
+trivially restartable. Tool failures (brain-ai down, bad shape) return structured
+tool errors (`isError: true`) rather than crashing the stdio session.

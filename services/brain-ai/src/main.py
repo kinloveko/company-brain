@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 
 from src.embedder import VoyageEmbedder
 from src.env import settings
+from src.graph import EntityContext, PersonRank
+from src.graph import get_entity_context as do_entity
+from src.graph import who_knows_about as do_who_knows
 from src.rag import AnswerResponse
 from src.rag import answer as do_answer
 from src.rag import AnthropicLLM
@@ -26,6 +29,15 @@ class AskRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=50)
 
 
+class EntityRequest(BaseModel):
+    name: str
+
+
+class WhoKnowsRequest(BaseModel):
+    topic: str
+    limit: int = Field(default=5, ge=1, le=20)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -41,3 +53,13 @@ def ask_endpoint(req: AskRequest) -> AnswerResponse:
     return do_answer(
         req.question, _embedder, _llm, settings.DATABASE_URL, req.top_k
     )
+
+
+@app.post("/entity", response_model=EntityContext)
+def entity_endpoint(req: EntityRequest) -> EntityContext:
+    return do_entity(req.name, settings.DATABASE_URL)
+
+
+@app.post("/who-knows", response_model=list[PersonRank])
+def who_knows_endpoint(req: WhoKnowsRequest) -> list[PersonRank]:
+    return do_who_knows(req.topic, _embedder, settings.DATABASE_URL, req.limit)

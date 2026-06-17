@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 
-import { api, type AskResponse, type Source } from "../api.js";
+import { api, JIRA_BASE_URL, type AskResponse, type Source } from "../api.js";
 
 // ── inline markdown renderer ──────────────────────────────────────────────────
 // Escapes HTML first so no raw LLM output reaches the DOM as markup.
@@ -46,13 +46,35 @@ function statusPillClass(status: string): string {
 
 function CitationChip({ s }: { s: Source }) {
   const kp = s.key_properties;
-  return (
-    <li className="citation-chip">
+  const href =
+    s.source === "jira" && kp.key && JIRA_BASE_URL
+      ? `${JIRA_BASE_URL}/browse/${kp.key}`
+      : null;
+
+  const inner = (
+    <>
       <span className={`source-dot source-dot--${s.source}`} aria-hidden="true" />
       <span className="citation-label">{s.label}</span>
       {kp.key && <code className="citation-key">{kp.key}</code>}
       {kp.status && (
         <span className={`pill ${statusPillClass(kp.status)}`}>{kp.status}</span>
+      )}
+    </>
+  );
+
+  return (
+    <li>
+      {href ? (
+        <a
+          className="citation-chip citation-chip--link"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {inner}
+        </a>
+      ) : (
+        <div className="citation-chip">{inner}</div>
       )}
     </li>
   );

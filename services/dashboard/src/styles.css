@@ -418,6 +418,23 @@ body {
   padding: 1px 6px;
 }
 
+/* <a> variant — inherits layout from .citation-chip, adds interactivity */
+a.citation-chip {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+a.citation-chip:hover {
+  border-color: rgba(79, 209, 197, 0.35);
+  background: rgba(79, 209, 197, 0.05);
+}
+
+a.citation-chip:focus-visible {
+  outline: 2px solid var(--synapse);
+  outline-offset: 2px;
+}
+
 /* markdown output in ask-answer */
 .ask-answer p {
   margin: 0 0 10px;

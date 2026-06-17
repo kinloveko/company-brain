@@ -60,9 +60,7 @@ def get_stats(
 
     return StatsResponse(
         by_type=[TypeCount(type=str(r[0]), count=int(r[1])) for r in type_rows],
-        by_source=[
-            SourceCount(source=str(r[0]), count=int(r[1])) for r in source_rows
-        ],
+        by_source=[SourceCount(source=str(r[0]), count=int(r[1])) for r in source_rows],
         stale_items=[
             StaleItem(
                 id=str(r[0]),

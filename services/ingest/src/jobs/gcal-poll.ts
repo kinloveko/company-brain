@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../load-env.js";
 import pino from "pino";
 import { gcalAdapter } from "../adapters/gcal.js";
 import { ingestQueue } from "../queue/ingest-queue.js";

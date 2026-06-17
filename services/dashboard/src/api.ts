@@ -5,6 +5,10 @@ const BASE_URL = (
   "http://localhost:8000"
 ).replace(/\/+$/, "");
 
+export const JIRA_BASE_URL = (
+  (import.meta.env.VITE_JIRA_BASE_URL as string | undefined) ?? ""
+).replace(/\/+$/, "");
+
 export interface TypeCount {
   type: string;
   count: number;
@@ -37,9 +41,19 @@ export interface RecentNode {
   created_at: string;
 }
 
+export interface KeyProperties {
+  status: string | null;
+  priority: string | null;
+  key: string | null;
+  number: string | null;
+}
+
 export interface Source {
   id: string;
   label: string;
+  type: string;
+  source: string;
+  key_properties: KeyProperties;
 }
 
 export interface AskResponse {

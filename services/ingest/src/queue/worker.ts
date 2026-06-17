@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../load-env.js";
 import pino from "pino";
 import { Worker } from "bullmq";
 import type { IngestJobData } from "./ingest-queue.js";

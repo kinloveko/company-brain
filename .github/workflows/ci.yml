@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_BRAIN_AI_URL: http://localhost:8000
-      VITE_JIRA_BASE_URL: https://example.atlassian.net
+      VITE_JIRA_BASE_URL: https://braincom.atlassian.net
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

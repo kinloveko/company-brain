@@ -71,7 +71,9 @@ def search_endpoint(req: SearchRequest) -> list[SearchResult] | JSONResponse:
 @app.post("/ask", response_model=AnswerResponse)
 def ask_endpoint(req: AskRequest) -> AnswerResponse | JSONResponse:
     try:
-        return do_answer(req.question, _embedder, _llm, settings.DATABASE_URL, req.top_k)
+        return do_answer(
+            req.question, _embedder, _llm, settings.DATABASE_URL, req.top_k
+        )
     except (LLMBusyError, EmbedBusyError):
         return _BUSY_RESPONSE
 

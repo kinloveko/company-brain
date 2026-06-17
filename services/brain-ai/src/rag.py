@@ -48,6 +48,7 @@ def _call_with_backoff(fn: Callable[[], _T], max_attempts: int = _MAX_ATTEMPTS) 
                 raise LLMBusyError("LLM overloaded after retries") from exc
     raise LLMBusyError("LLM overloaded after retries")
 
+
 SYSTEM_PROMPT = (
     "You are Company Brain, a knowledge-graph assistant. Answer the question "
     "using ONLY the provided context nodes and relationships. If the context "

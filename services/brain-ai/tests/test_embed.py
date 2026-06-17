@@ -100,7 +100,9 @@ def test_result_order_preserved(mock_client_class: MagicMock) -> None:
 
 
 @patch("voyageai.Client")
-def test_embed_retries_on_rate_limit_then_succeeds(mock_client_class: MagicMock) -> None:
+def test_embed_retries_on_rate_limit_then_succeeds(
+    mock_client_class: MagicMock,
+) -> None:
     mock_client = mock_client_class.return_value
     mock_client.embed.side_effect = [
         voyageai.error.RateLimitError("rate limit"),
@@ -116,7 +118,9 @@ def test_embed_retries_on_rate_limit_then_succeeds(mock_client_class: MagicMock)
 
 
 @patch("voyageai.Client")
-def test_embed_raises_embed_busy_after_all_rate_limits(mock_client_class: MagicMock) -> None:
+def test_embed_raises_embed_busy_after_all_rate_limits(
+    mock_client_class: MagicMock,
+) -> None:
     mock_client = mock_client_class.return_value
     mock_client.embed.side_effect = voyageai.error.RateLimitError("rate limit")
     embedder = VoyageEmbedder(api_key="test-key")

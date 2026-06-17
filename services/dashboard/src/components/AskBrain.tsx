@@ -27,7 +27,7 @@ export function AskBrain() {
   return (
     <section className="ask">
       <div className="ask-head">
-        <h2>Ask the brain</h2>
+        <h2 className="ask-head-title">Ask the brain</h2>
         <p className="ask-sub">
           Answers are generated only from the knowledge graph, with cited sources.
         </p>
@@ -39,7 +39,7 @@ export function AskBrain() {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="e.g. Who reported KAN-7?"
+          placeholder="Who reported KAN-7 and what's its current status?"
           aria-label="Question"
           disabled={pending}
         />
@@ -72,11 +72,11 @@ export function AskBrain() {
         <div className="ask-result">
           <p className="ask-answer">{result.answer}</p>
           <div className="ask-sources">
-            <h3>Sources</h3>
+            <h3 className="ask-sources-head">Sources</h3>
             {result.sources.length === 0 ? (
               <p className="muted">No sources cited.</p>
             ) : (
-              <ul>
+              <ul className="sources-list">
                 {result.sources.map((s) => (
                   <li key={s.id} className="source">
                     <span className="source-label">{s.label}</span>

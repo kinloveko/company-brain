@@ -13,8 +13,10 @@ export function App() {
   return (
     <div className="app">
       <header className="header">
-        <h1>Company Brain</h1>
-        <span className="subtitle">knowledge graph dashboard</span>
+        <h1 className="header-brand">
+          Company Brain<span className="header-brand-accent">.</span>
+        </h1>
+        <span className="header-subtitle">knowledge graph dashboard</span>
       </header>
 
       <main className="layout">

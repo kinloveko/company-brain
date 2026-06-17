@@ -26,11 +26,20 @@ function Chart({ title, data }: { title: string; data: Datum[] }) {
       ) : (
         <ResponsiveContainer width="100%" height={180}>
           <BarChart data={data} margin={{ top: 4, right: 8, bottom: 4, left: -16 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
-            <XAxis dataKey="name" fontSize={12} />
-            <YAxis allowDecimals={false} fontSize={12} />
-            <Tooltip />
-            <Bar dataKey="count" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+            <XAxis dataKey="name" fontSize={11} tick={{ fill: "#8a93a3" }} />
+            <YAxis allowDecimals={false} fontSize={11} tick={{ fill: "#8a93a3" }} />
+            <Tooltip
+              contentStyle={{
+                background: "#0b0e14",
+                border: "1px solid rgba(255,255,255,0.07)",
+                borderRadius: 6,
+                color: "#edeff2",
+                fontSize: 12,
+              }}
+              cursor={{ fill: "rgba(79,209,197,0.06)" }}
+            />
+            <Bar dataKey="count" fill="#4fd1c5" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       )}

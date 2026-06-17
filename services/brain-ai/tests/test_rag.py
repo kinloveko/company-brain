@@ -4,13 +4,25 @@ import uuid
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
+import anthropic
+import httpx
+import pytest
+
 from src.rag import (
+    SYSTEM_PROMPT,
     AnswerResponse,
+    AnthropicLLM,
     ContextNode,
+    LLMBusyError,
     RawAnswer,
     Relationship,
     answer,
 )
+
+
+def _make_overloaded() -> anthropic.OverloadedError:
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    return anthropic.OverloadedError("overloaded", response=httpx.Response(529, request=req), body=None)
 from src.search import SearchResult
 
 
@@ -200,3 +212,33 @@ def test_missing_created_at_is_omitted() -> None:
 
     _system, prompt = llm.answer.call_args.args
     assert "created " not in prompt
+
+
+def test_llm_retries_on_529_then_succeeds() -> None:
+    raw_resp = MagicMock()
+    raw_resp.stop_reason = "end_turn"
+    raw_resp.parsed_output = RawAnswer(answer="recovered", cited_node_ids=[])
+
+    with patch("src.rag.anthropic.Anthropic") as mock_cls:
+        mock_client = mock_cls.return_value
+        mock_client.messages.parse.side_effect = [_make_overloaded(), raw_resp]
+        llm = AnthropicLLM(api_key="test-key")
+        with patch("time.sleep") as mock_sleep:
+            result = llm.answer(SYSTEM_PROMPT, "q")
+
+    assert result is not None
+    assert result.answer == "recovered"
+    mock_sleep.assert_called_once()
+    assert mock_client.messages.parse.call_count == 2
+
+
+def test_llm_raises_llm_busy_after_all_529() -> None:
+    with patch("src.rag.anthropic.Anthropic") as mock_cls:
+        mock_client = mock_cls.return_value
+        mock_client.messages.parse.side_effect = [_make_overloaded()] * 3
+        llm = AnthropicLLM(api_key="test-key")
+        with patch("time.sleep"):
+            with pytest.raises(LLMBusyError):
+                llm.answer(SYSTEM_PROMPT, "q")
+
+    assert mock_client.messages.parse.call_count == 3

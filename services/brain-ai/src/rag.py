@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import random
+import time
 from datetime import datetime, timezone
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol, TypeVar
 
 import anthropic
 import psycopg
@@ -14,6 +16,37 @@ from src.search import search
 log: structlog.BoundLogger = structlog.get_logger()
 
 _IDK = "I don't have enough information in the knowledge graph to answer that."
+_BASE_DELAY = 1.0
+_MAX_ATTEMPTS = 3
+_RETRYABLE_LLM: tuple[type[Exception], ...] = (
+    anthropic.RateLimitError,
+    anthropic.OverloadedError,
+    anthropic.APIConnectionError,
+)
+_T = TypeVar("_T")
+
+
+class LLMBusyError(Exception):
+    """LLM overloaded after all retry attempts."""
+
+
+def _call_with_backoff(fn: Callable[[], _T], max_attempts: int = _MAX_ATTEMPTS) -> _T:
+    for attempt in range(max_attempts):
+        try:
+            return fn()
+        except _RETRYABLE_LLM as exc:
+            if attempt < max_attempts - 1:
+                delay = _BASE_DELAY * (2**attempt) + random.uniform(0, 1)
+                log.warning(
+                    "rag.llm_transient",
+                    attempt=attempt,
+                    error=type(exc).__name__,
+                    delay=round(delay, 2),
+                )
+                time.sleep(delay)
+            else:
+                raise LLMBusyError("LLM overloaded after retries") from exc
+    raise LLMBusyError("LLM overloaded after retries")
 
 SYSTEM_PROMPT = (
     "You are Company Brain, a knowledge-graph assistant. Answer the question "
@@ -78,13 +111,15 @@ class AnthropicLLM:
         self._client = anthropic.Anthropic(api_key=api_key)
 
     def answer(self, system: str, prompt: str) -> RawAnswer | None:
-        response = self._client.messages.parse(
-            model=self.MODEL,
-            max_tokens=8000,
-            thinking={"type": "adaptive"},
-            system=system,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=RawAnswer,
+        response = _call_with_backoff(
+            lambda: self._client.messages.parse(
+                model=self.MODEL,
+                max_tokens=8000,
+                thinking={"type": "adaptive"},
+                system=system,
+                messages=[{"role": "user", "content": prompt}],
+                output_format=RawAnswer,
+            )
         )
         if response.stop_reason == "refusal":
             log.warning("rag.llm_refusal")

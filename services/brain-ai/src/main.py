@@ -2,14 +2,15 @@ from __future__ import annotations
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from src.embedder import VoyageEmbedder
+from src.embedder import EmbedBusyError, VoyageEmbedder
 from src.env import settings
 from src.graph import EntityContext, PersonRank
 from src.graph import get_entity_context as do_entity
 from src.graph import who_knows_about as do_who_knows
-from src.rag import AnswerResponse
+from src.rag import AnswerResponse, LLMBusyError
 from src.rag import answer as do_answer
 from src.rag import AnthropicLLM
 from src.search import SearchResult
@@ -53,16 +54,26 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+_BUSY_RESPONSE = JSONResponse(
+    status_code=503,
+    content={"detail": "AI service busy, try again"},
+)
+
+
 @app.post("/search", response_model=list[SearchResult])
-def search_endpoint(req: SearchRequest) -> list[SearchResult]:
-    return do_search(req.query, req.top_k, _embedder, settings.DATABASE_URL)
+def search_endpoint(req: SearchRequest) -> list[SearchResult] | JSONResponse:
+    try:
+        return do_search(req.query, req.top_k, _embedder, settings.DATABASE_URL)
+    except EmbedBusyError:
+        return _BUSY_RESPONSE
 
 
 @app.post("/ask", response_model=AnswerResponse)
-def ask_endpoint(req: AskRequest) -> AnswerResponse:
-    return do_answer(
-        req.question, _embedder, _llm, settings.DATABASE_URL, req.top_k
-    )
+def ask_endpoint(req: AskRequest) -> AnswerResponse | JSONResponse:
+    try:
+        return do_answer(req.question, _embedder, _llm, settings.DATABASE_URL, req.top_k)
+    except (LLMBusyError, EmbedBusyError):
+        return _BUSY_RESPONSE
 
 
 @app.post("/entity", response_model=EntityContext)

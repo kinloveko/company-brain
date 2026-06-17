@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from src.embedder import VoyageEmbedder
+import pytest
+import voyageai.error
+
+from src.embedder import EmbedBusyError, VoyageEmbedder
 
 
 def _fake_embed_result(n: int) -> MagicMock:
@@ -94,3 +97,31 @@ def test_result_order_preserved(mock_client_class: MagicMock) -> None:
 
     assert result[:BATCH_SIZE] == first_batch
     assert result[BATCH_SIZE:] == second_batch
+
+
+@patch("voyageai.Client")
+def test_embed_retries_on_rate_limit_then_succeeds(mock_client_class: MagicMock) -> None:
+    mock_client = mock_client_class.return_value
+    mock_client.embed.side_effect = [
+        voyageai.error.RateLimitError("rate limit"),
+        _fake_embed_result(2),
+    ]
+    embedder = VoyageEmbedder(api_key="test-key")
+    with patch("time.sleep") as mock_sleep:
+        result = embedder.embed(["a", "b"])
+
+    assert len(result) == 2
+    mock_sleep.assert_called_once()
+    assert mock_client.embed.call_count == 2
+
+
+@patch("voyageai.Client")
+def test_embed_raises_embed_busy_after_all_rate_limits(mock_client_class: MagicMock) -> None:
+    mock_client = mock_client_class.return_value
+    mock_client.embed.side_effect = voyageai.error.RateLimitError("rate limit")
+    embedder = VoyageEmbedder(api_key="test-key")
+    with patch("time.sleep"):
+        with pytest.raises(EmbedBusyError):
+            embedder.embed(["a"])
+
+    assert mock_client.embed.call_count == 3

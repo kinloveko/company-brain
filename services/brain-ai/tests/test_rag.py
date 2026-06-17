@@ -16,14 +16,15 @@ from src.rag import (
     LLMBusyError,
     RawAnswer,
     Relationship,
+    SourceCitation,
     answer,
 )
+from src.search import SearchResult
 
 
 def _make_overloaded() -> anthropic.OverloadedError:
     req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
     return anthropic.OverloadedError("overloaded", response=httpx.Response(529, request=req), body=None)
-from src.search import SearchResult
 
 
 def _seed(node_id: str) -> SearchResult:
@@ -94,6 +95,9 @@ def test_valid_citation_is_returned() -> None:
     assert len(result.sources) == 1
     assert result.sources[0].id == node_id
     assert result.sources[0].label == "Fix login bug"
+    assert result.sources[0].source == "github"
+    assert result.sources[0].type == "pull_request"
+    assert result.sources[0].key_properties.status is None
 
 
 def test_hallucinated_citation_is_filtered_out() -> None:
@@ -112,6 +116,31 @@ def test_hallucinated_citation_is_filtered_out() -> None:
         result = answer("q", MagicMock(), llm, "postgresql://test")
 
     assert [s.id for s in result.sources] == [real_id]
+    assert isinstance(result.sources[0], SourceCitation)
+
+
+def test_key_properties_extracted_from_node_properties() -> None:
+    node_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(answer="ok", cited_node_ids=[node_id])
+    node = _ctx_node(
+        node_id,
+        "Brain:Ticket for queue",
+        {"key": "KAN-7", "status": "Done", "priority": "Medium"},
+    )
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([node], [])),
+    ):
+        result = answer("q", MagicMock(), llm, "postgresql://test")
+
+    kp = result.sources[0].key_properties
+    assert kp.key == "KAN-7"
+    assert kp.status == "Done"
+    assert kp.priority == "Medium"
+    assert kp.number is None
 
 
 def test_refusal_returns_idk() -> None:

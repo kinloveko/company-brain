@@ -1,30 +1,45 @@
+/* ── design tokens ── */
 :root {
-  --bg: #f6f7f9;
-  --card: #ffffff;
-  --ink: #1a1d23;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --accent: #4f46e5;
-  --accent-weak: #eef2ff;
-  --error: #b91c1c;
+  --ink: #0b0e14;
+  --slate: #161b24;
+  --bone: #edeff2;
+  --muted: #8a93a3;
+  --synapse: #4fd1c5;
+  --signal: #f2a65a;
+  --line: rgba(255, 255, 255, 0.07);
+  --error: #fc8181;
   --radius: 12px;
+  --radius-sm: 6px;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", monospace;
 }
 
-* {
+/* ── reset ── */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+/* ── base ── */
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
+  background: var(--ink);
+  color: var(--bone);
+  font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* ── global focus ring ── */
+:focus-visible {
+  outline: 2px solid var(--synapse);
+  outline-offset: 2px;
+}
+
+/* ── app shell ── */
 .app {
   max-width: 1040px;
   margin: 0 auto;
@@ -33,20 +48,29 @@ body {
 
 .header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
 }
 
-.header h1 {
-  font-size: 22px;
+.header-brand {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--bone);
   margin: 0;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
-.subtitle {
-  color: var(--muted);
+.header-brand-accent {
+  color: var(--synapse);
+}
+
+.header-subtitle {
   font-size: 13px;
+  color: var(--muted);
 }
 
 .layout {
@@ -55,58 +79,78 @@ body {
   gap: 24px;
 }
 
-/* ---- Ask the brain: the centerpiece ---- */
+/* ── ask panel (hero) ── */
 .ask {
-  background: var(--card);
+  background: var(--slate);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--accent);
+  border-top: 2px solid var(--synapse);
   border-radius: var(--radius);
-  padding: 24px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  padding: 28px;
 }
 
-.ask-head h2 {
-  margin: 0;
-  font-size: 19px;
+.ask-head-title {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--bone);
+  margin: 0 0 4px;
+  letter-spacing: -0.01em;
 }
 
 .ask-sub {
-  margin: 4px 0 16px;
+  font-size: 13px;
   color: var(--muted);
+  margin: 0 0 20px;
 }
 
 .ask-form {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ask-input {
   flex: 1;
-  padding: 12px 14px;
-  font-size: 15px;
+  padding: 11px 14px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--bone);
+  background: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   outline: none;
 }
 
-.ask-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-weak);
+.ask-input::placeholder {
+  color: var(--muted);
+}
+
+.ask-input:focus-visible {
+  outline: 2px solid var(--synapse);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px rgba(79, 209, 197, 0.12);
 }
 
 .ask-button {
-  padding: 12px 22px;
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--accent);
+  padding: 11px 24px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--synapse);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.ask-button:focus-visible {
+  outline: 2px solid var(--synapse);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(79, 209, 197, 0.15);
 }
 
 .ask-button:disabled {
-  opacity: 0.55;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -114,7 +158,8 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 18px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -122,10 +167,15 @@ body {
   width: 16px;
   height: 16px;
   border: 2px solid var(--line);
-  border-top-color: var(--accent);
+  border-top-color: var(--synapse);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
   flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 0.8s linear infinite;
+  }
 }
 
 @keyframes spin {
@@ -135,27 +185,28 @@ body {
 }
 
 .ask-result {
-  margin-top: 18px;
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
 }
 
 .ask-answer {
-  font-size: 16px;
-  line-height: 1.6;
-  background: var(--accent-weak);
-  border-radius: 8px;
-  padding: 16px;
-  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--bone);
+  margin: 0 0 20px;
 }
 
-.ask-sources h3 {
-  font-size: 12px;
+.ask-sources-head {
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
   color: var(--muted);
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 
-.ask-sources ul {
+.sources-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -167,37 +218,38 @@ body {
 .source {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .source-label {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--bone);
 }
 
 .source-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   color: var(--muted);
-  background: var(--bg);
+  background: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 1px 6px;
 }
 
-/* ---- Lower grid ---- */
+/* ── lower grid ── */
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 24px;
+  gap: 20px;
 }
 
+/* ── panels ── */
 .panel {
-  background: var(--card);
+  background: var(--slate);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 18px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  padding: 20px;
 }
 
 .panel:first-child {
@@ -205,10 +257,15 @@ body {
 }
 
 .panel-title {
-  font-size: 15px;
-  margin: 0 0 14px;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bone);
+  margin: 0 0 16px;
+  letter-spacing: -0.01em;
 }
 
+/* ── charts ── */
 .charts {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -216,77 +273,221 @@ body {
 }
 
 .chart-title {
-  font-size: 12px;
-  color: var(--muted);
-  margin: 0 0 6px;
+  font-size: 10px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 0 0 10px;
 }
 
+/* ── table ── */
 .table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
+/* type selectors scoped under .table — no class conflict on td/th */
 .table th {
   text-align: left;
+  font-size: 10px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--muted);
+  padding: 0 8px 8px;
   border-bottom: 1px solid var(--line);
-  padding: 6px 8px;
 }
 
 .table td {
-  padding: 7px 8px;
+  padding: 9px 8px;
   border-bottom: 1px solid var(--line);
-  vertical-align: top;
+  vertical-align: middle;
+  /* no color set here — inherits from body so .muted class wins when applied */
 }
 
 .table tr:last-child td {
   border-bottom: none;
 }
 
+/* ── source badges ── */
 .badge {
   display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: var(--accent-weak);
-  color: var(--accent);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--bone);
 }
 
 .badge-github {
-  background: #eef2f5;
-  color: #24292f;
-}
-.badge-jira {
-  background: #e7f0ff;
-  color: #0c66e4;
-}
-.badge-gcal {
-  background: #e6f4ea;
-  color: #137333;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--bone);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
+.badge-jira {
+  background: rgba(0, 82, 204, 0.15);
+  color: #6baaff;
+  border-color: rgba(0, 82, 204, 0.25);
+}
+
+.badge-gcal {
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.2);
+}
+
+/* ── status pills ── */
+.pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.pill--todo {
+  background: rgba(138, 147, 163, 0.12);
+  color: var(--muted);
+  border-color: rgba(138, 147, 163, 0.2);
+}
+
+.pill--in-progress {
+  background: rgba(242, 166, 90, 0.12);
+  color: var(--signal);
+  border-color: rgba(242, 166, 90, 0.25);
+}
+
+.pill--done {
+  background: rgba(79, 209, 197, 0.12);
+  color: var(--synapse);
+  border-color: rgba(79, 209, 197, 0.25);
+}
+
+/* ── citation chips ── */
+.citation-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  flex-wrap: wrap;
+}
+
+.source-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.source-dot--jira {
+  background: var(--synapse);
+}
+
+.source-dot--github {
+  background: var(--bone);
+}
+
+.source-dot--gcal {
+  background: #34d399;
+}
+
+.citation-label {
+  font-weight: 500;
+  color: var(--bone);
+  flex: 1;
+  min-width: 0;
+}
+
+.citation-key {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+/* <a> variant — inherits layout from .citation-chip, adds interactivity */
+a.citation-chip {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+a.citation-chip:hover {
+  border-color: rgba(79, 209, 197, 0.35);
+  background: rgba(79, 209, 197, 0.05);
+}
+
+a.citation-chip:focus-visible {
+  outline: 2px solid var(--synapse);
+  outline-offset: 2px;
+}
+
+/* markdown output in ask-answer */
+.ask-answer p {
+  margin: 0 0 10px;
+}
+
+.ask-answer p:last-child {
+  margin-bottom: 0;
+}
+
+.ask-answer ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.ask-answer li {
+  margin-bottom: 4px;
+}
+
+.ask-answer strong {
+  font-weight: 600;
+  color: var(--bone);
+}
+
+/* ── utilities ── */
 .muted {
   color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+  font-size: 13px;
 }
 
 .nowrap {
   white-space: nowrap;
 }
 
-.error {
-  color: var(--error);
-}
+/* ── responsive ── */
+@media (max-width: 640px) {
+  .app {
+    padding: 20px 16px 48px;
+  }
 
-@media (max-width: 760px) {
   .grid,
   .charts {
     grid-template-columns: 1fr;
   }
+
   .ask-form {
     flex-direction: column;
+  }
+
+  .ask-button {
+    width: 100%;
   }
 }

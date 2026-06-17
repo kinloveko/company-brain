@@ -13,19 +13,18 @@ from src.rag import (
     AnswerResponse,
     AnthropicLLM,
     ContextNode,
-    KeyProperties,
     LLMBusyError,
     RawAnswer,
     Relationship,
     SourceCitation,
     answer,
 )
+from src.search import SearchResult
 
 
 def _make_overloaded() -> anthropic.OverloadedError:
     req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
     return anthropic.OverloadedError("overloaded", response=httpx.Response(529, request=req), body=None)
-from src.search import SearchResult
 
 
 def _seed(node_id: str) -> SearchResult:

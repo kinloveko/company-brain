@@ -112,9 +112,7 @@ def run() -> None:
     for idx, item in enumerate(items):
         if idx:
             time.sleep(_PACE_SECONDS)
-        resp = _answer_with_retry(
-            item.question, embedder, llm, settings.DATABASE_URL
-        )
+        resp = _answer_with_retry(item.question, embedder, llm, settings.DATABASE_URL)
         if item.type == "factual":
             fact_total += 1
             ok = score_factual(resp.answer, item.expected_any)

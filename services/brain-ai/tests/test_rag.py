@@ -24,7 +24,9 @@ from src.search import SearchResult
 
 def _make_overloaded() -> anthropic.OverloadedError:
     req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    return anthropic.OverloadedError("overloaded", response=httpx.Response(529, request=req), body=None)
+    return anthropic.OverloadedError(
+        "overloaded", response=httpx.Response(529, request=req), body=None
+    )
 
 
 def _seed(node_id: str) -> SearchResult:
@@ -82,7 +84,9 @@ def test_empty_subgraph_returns_idk_without_calling_llm() -> None:
 def test_valid_citation_is_returned() -> None:
     node_id = str(uuid.uuid4())
     llm = MagicMock()
-    llm.answer.return_value = RawAnswer(answer="It fixes login.", cited_node_ids=[node_id])
+    llm.answer.return_value = RawAnswer(
+        answer="It fixes login.", cited_node_ids=[node_id]
+    )
 
     with (
         patch("src.rag.search", return_value=[_seed(node_id)]),
@@ -165,7 +169,9 @@ def test_relationships_appear_in_prompt() -> None:
     other_id = str(uuid.uuid4())
     llm = MagicMock()
     llm.answer.return_value = RawAnswer(answer="ok", cited_node_ids=[])
-    rel = Relationship(from_label="Alice", relation="authored", to_label="Fix login bug")
+    rel = Relationship(
+        from_label="Alice", relation="authored", to_label="Fix login bug"
+    )
 
     with (
         patch("src.rag.search", return_value=[_seed(node_id)]),

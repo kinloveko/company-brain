@@ -4,6 +4,7 @@ Inserts 4 representative nodes that the dataset.json questions reference.
 Embeddings are generated via VoyageEmbedder so semantic search finds them.
 Run from services/brain-ai/: python evals/seed.py
 """
+
 from __future__ import annotations
 
 import json

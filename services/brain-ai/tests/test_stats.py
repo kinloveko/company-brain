@@ -77,8 +77,20 @@ def test_get_stats_handles_empty_graph() -> None:
 
 def test_get_recent_maps_rows_and_passes_limit() -> None:
     rows = [
-        (str(uuid.uuid4()), "jira", "issue", "KAN-7", datetime(2026, 6, 16, tzinfo=timezone.utc)),
-        (str(uuid.uuid4()), "gcal", "meeting", "Standup", datetime(2026, 6, 15, tzinfo=timezone.utc)),
+        (
+            str(uuid.uuid4()),
+            "jira",
+            "issue",
+            "KAN-7",
+            datetime(2026, 6, 16, tzinfo=timezone.utc),
+        ),
+        (
+            str(uuid.uuid4()),
+            "gcal",
+            "meeting",
+            "Standup",
+            datetime(2026, 6, 15, tzinfo=timezone.utc),
+        ),
     ]
 
     with patch("src.stats.psycopg.connect") as connect:

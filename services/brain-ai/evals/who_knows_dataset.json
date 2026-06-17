@@ -1,0 +1,37 @@
+[
+  {
+    "id": "b1",
+    "topic": "billing issue",
+    "expect_top": "Billing Bot"
+  },
+  {
+    "id": "b2",
+    "topic": "a customer was double charged on their card",
+    "expect_top": "Billing Bot"
+  },
+  {
+    "id": "b3",
+    "topic": "money owed back to a subscriber never arrived",
+    "expect_top": "Billing Bot"
+  },
+  {
+    "id": "a1",
+    "topic": "login broken",
+    "expect_top": "Auth Bot"
+  },
+  {
+    "id": "a2",
+    "topic": "user cannot sign in even with the right password",
+    "expect_top": "Auth Bot"
+  },
+  {
+    "id": "a3",
+    "topic": "people keep getting signed out and asked to authenticate again",
+    "expect_top": "Auth Bot"
+  },
+  {
+    "id": "amb1",
+    "topic": "team lunch venue preferences for the offsite",
+    "expect_top": null
+  }
+]

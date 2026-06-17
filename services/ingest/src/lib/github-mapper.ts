@@ -1,10 +1,31 @@
-import type { GraphPayload } from "./adapter.js";
-import type { IssueEvent } from "../schemas/github.js";
+import type { GraphEdge, GraphNode, GraphPayload } from "./adapter.js";
+import type { GithubUser, IssueEvent } from "../schemas/github.js";
+
+function personNode(user: GithubUser): GraphNode {
+  return {
+    source: "github",
+    externalId: String(user.id),
+    type: "person",
+    label: user.login,
+    properties: {
+      login: user.login,
+      avatar_url: user.avatar_url,
+    },
+  };
+}
+
+// A close resolves the work when it's a plain issue (no `merged` field) or a
+// merged PR. A PR closed without merging was abandoned, not resolved.
+function isResolved(event: IssueEvent): boolean {
+  if (event.action !== "closed") return false;
+  const isPr = event.issue.merged !== undefined;
+  return isPr ? event.issue.merged === true : true;
+}
 
 export function mapIssueEvent(event: IssueEvent): GraphPayload {
   const { issue } = event;
 
-  const issueNode = {
+  const issueNode: GraphNode = {
     source: "github",
     externalId: String(issue.id),
     type: "issue",
@@ -17,23 +38,26 @@ export function mapIssueEvent(event: IssueEvent): GraphPayload {
     },
   };
 
-  if (issue.assignee === null) {
-    return { nodes: [issueNode], edges: [] };
+  const nodes: GraphNode[] = [issueNode];
+  const edges: GraphEdge[] = [];
+
+  if (issue.assignee !== null) {
+    nodes.push(personNode(issue.assignee));
+    edges.push({
+      fromExternalId: issueNode.externalId,
+      toExternalId: String(issue.assignee.id),
+      type: "assigned_to",
+    });
   }
 
-  const personNode = {
-    source: "github",
-    externalId: String(issue.assignee.id),
-    type: "person",
-    label: issue.assignee.login,
-    properties: {
-      login: issue.assignee.login,
-      avatar_url: issue.assignee.avatar_url,
-    },
-  };
+  if (isResolved(event) && event.sender) {
+    nodes.push(personNode(event.sender));
+    edges.push({
+      fromExternalId: issueNode.externalId,
+      toExternalId: String(event.sender.id),
+      type: "resolved_by",
+    });
+  }
 
-  return {
-    nodes: [issueNode, personNode],
-    edges: [{ fromExternalId: issueNode.externalId, toExternalId: personNode.externalId, type: "assigned_to" }],
-  };
+  return { nodes, edges };
 }

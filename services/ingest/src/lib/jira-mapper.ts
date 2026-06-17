@@ -47,5 +47,18 @@ export function mapJiraIssueEvent(event: JiraIssueEvent): GraphPayload {
     edges.push({ fromExternalId: issue.id, toExternalId: fields.reporter.accountId, type: "reported_by" });
   }
 
+  // A transition into a "done"-category status resolves the issue; the actor
+  // who triggered the update is the resolver.
+  if (
+    event.webhookEvent === "jira:issue_updated" &&
+    fields.status.statusCategory?.key === "done" &&
+    event.user
+  ) {
+    if (!nodes.some((n) => n.externalId === event.user?.accountId)) {
+      nodes.push(personNode(event.user));
+    }
+    edges.push({ fromExternalId: issue.id, toExternalId: event.user.accountId, type: "resolved_by" });
+  }
+
   return { nodes, edges };
 }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from src.rag import (
@@ -28,6 +29,7 @@ def _ctx_node(
     node_id: str,
     label: str = "Fix login bug",
     properties: dict[str, object] | None = None,
+    created_at: datetime | None = None,
 ) -> ContextNode:
     return ContextNode(
         id=node_id,
@@ -35,6 +37,7 @@ def _ctx_node(
         type="pull_request",
         label=label,
         properties=properties or {},
+        created_at=created_at,
     )
 
 
@@ -159,3 +162,41 @@ def test_whitelisted_properties_appear_in_prompt() -> None:
     assert "key=KAN-7" in prompt
     assert "status=To Do" in prompt
     assert "avatarUrls" not in prompt
+
+
+def test_created_at_appears_in_prompt() -> None:
+    node_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(answer="ok", cited_node_ids=[])
+    node = _ctx_node(
+        node_id,
+        "Brain with queue",
+        created_at=datetime(2026, 6, 15, 8, 40, 20, tzinfo=timezone.utc),
+    )
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([node], [])),
+    ):
+        answer("which came first?", MagicMock(), llm, "postgresql://test")
+
+    _system, prompt = llm.answer.call_args.args
+    assert "created 2026-06-15 08:40 UTC" in prompt
+
+
+def test_missing_created_at_is_omitted() -> None:
+    node_id = str(uuid.uuid4())
+    llm = MagicMock()
+    llm.answer.return_value = RawAnswer(answer="ok", cited_node_ids=[])
+    node = _ctx_node(node_id, "No timestamp", created_at=None)
+
+    with (
+        patch("src.rag.search", return_value=[_seed(node_id)]),
+        patch("src.rag.psycopg.connect"),
+        patch("src.rag._fetch_subgraph", return_value=([node], [])),
+    ):
+        answer("anything", MagicMock(), llm, "postgresql://test")
+
+    _system, prompt = llm.answer.call_args.args
+    assert "created " not in prompt

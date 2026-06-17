@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Protocol
 
 import anthropic
@@ -47,6 +48,7 @@ class ContextNode(BaseModel):
     type: str
     label: str
     properties: dict[str, object] = Field(default_factory=dict)
+    created_at: datetime | None = None
 
 
 class Relationship(BaseModel):
@@ -118,7 +120,7 @@ def _fetch_subgraph(
         return [], []
 
     node_rows = conn.execute(
-        "SELECT id, source, type, label, properties "
+        "SELECT id, source, type, label, properties, created_at "
         "FROM nodes WHERE id = ANY(%s::uuid[])",
         (ids,),
     ).fetchall()
@@ -129,6 +131,7 @@ def _fetch_subgraph(
             type=str(r[2]),
             label=str(r[3]),
             properties=r[4] if isinstance(r[4], dict) else {},
+            created_at=r[5] if isinstance(r[5], datetime) else None,
         )
         for r in node_rows
     ]
@@ -165,10 +168,21 @@ def _format_props(props: dict[str, object]) -> str:
     return ", ".join(parts)
 
 
+def _format_created(created: datetime | None) -> str:
+    if created is None:
+        return ""
+    ts = created.astimezone(timezone.utc) if created.tzinfo else created
+    return ts.strftime("created %Y-%m-%d %H:%M UTC")
+
+
 def _node_line(n: ContextNode) -> str:
     base = f"[{n.id}] ({n.source}/{n.type}) {n.label}"
-    props = _format_props(n.properties)
-    return f"{base} — {props}" if props else base
+    parts = [
+        part
+        for part in (_format_props(n.properties), _format_created(n.created_at))
+        if part
+    ]
+    return f"{base} — {', '.join(parts)}" if parts else base
 
 
 def _build_prompt(

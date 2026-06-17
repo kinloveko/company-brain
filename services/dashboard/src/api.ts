@@ -37,9 +37,19 @@ export interface RecentNode {
   created_at: string;
 }
 
+export interface KeyProperties {
+  status: string | null;
+  priority: string | null;
+  key: string | null;
+  number: string | null;
+}
+
 export interface Source {
   id: string;
   label: string;
+  type: string;
+  source: string;
+  key_properties: KeyProperties;
 }
 
 export interface AskResponse {

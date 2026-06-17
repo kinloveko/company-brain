@@ -90,9 +90,19 @@ class Relationship(BaseModel):
     to_label: str
 
 
+class KeyProperties(BaseModel):
+    status: str | None = None
+    priority: str | None = None
+    key: str | None = None
+    number: str | None = None
+
+
 class SourceCitation(BaseModel):
     id: str
     label: str
+    type: str
+    source: str
+    key_properties: KeyProperties
 
 
 class AnswerResponse(BaseModel):
@@ -235,6 +245,13 @@ def _build_prompt(
     )
 
 
+def _str_prop(val: object) -> str | None:
+    if val is None:
+        return None
+    s = str(val).strip()
+    return s if s else None
+
+
 def answer(
     question: str,
     embedder: Embedder,
@@ -260,7 +277,18 @@ def answer(
 
     by_id = {n.id: n for n in nodes}
     sources = [
-        SourceCitation(id=cid, label=by_id[cid].label)
+        SourceCitation(
+            id=cid,
+            label=by_id[cid].label,
+            type=by_id[cid].type,
+            source=by_id[cid].source,
+            key_properties=KeyProperties(
+                status=_str_prop(by_id[cid].properties.get("status")),
+                priority=_str_prop(by_id[cid].properties.get("priority")),
+                key=_str_prop(by_id[cid].properties.get("key")),
+                number=_str_prop(by_id[cid].properties.get("number")),
+            ),
+        )
         for cid in dict.fromkeys(raw.cited_node_ids)
         if cid in by_id
     ]

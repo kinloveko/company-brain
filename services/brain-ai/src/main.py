@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.embedder import VoyageEmbedder
@@ -13,8 +14,17 @@ from src.rag import answer as do_answer
 from src.rag import AnthropicLLM
 from src.search import SearchResult
 from src.search import search as do_search
+from src.stats import RecentNode, StatsResponse
+from src.stats import get_recent as do_recent
+from src.stats import get_stats as do_stats
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
 _embedder = VoyageEmbedder(settings.VOYAGE_API_KEY)
 _llm = AnthropicLLM(settings.ANTHROPIC_API_KEY)
 
@@ -63,3 +73,15 @@ def entity_endpoint(req: EntityRequest) -> EntityContext:
 @app.post("/who-knows", response_model=list[PersonRank])
 def who_knows_endpoint(req: WhoKnowsRequest) -> list[PersonRank]:
     return do_who_knows(req.topic, _embedder, settings.DATABASE_URL, req.limit)
+
+
+@app.get("/stats", response_model=StatsResponse)
+def stats_endpoint(
+    stale_days: int = Query(default=14, ge=1, le=365),
+) -> StatsResponse:
+    return do_stats(settings.DATABASE_URL, stale_days)
+
+
+@app.get("/recent", response_model=list[RecentNode])
+def recent_endpoint(limit: int = Query(default=20, ge=1, le=100)) -> list[RecentNode]:
+    return do_recent(settings.DATABASE_URL, limit)

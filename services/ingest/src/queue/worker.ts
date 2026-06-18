@@ -10,6 +10,7 @@ import { createBrainClient } from "../lib/brain-client.js";
 import { createJiraIssue } from "../lib/jira-client.js";
 import { runAutoTriage, type TriageDeps } from "../lib/triage.js";
 import { hasTriggered, recordTrigger } from "../lib/triage-store.js";
+import { runAutoEmbed } from "../lib/embed.js";
 
 const log = pino({ level: process.env["LOG_LEVEL"] ?? "info" });
 
@@ -39,7 +40,11 @@ const worker = new Worker<IngestJobData>(
       return;
     }
 
-    await upsertGraph(graph.nodes, graph.edges);
+    const nodeIds = await upsertGraph(graph.nodes, graph.edges);
+
+    // Auto-embed the upserted nodes so they're immediately visible to semantic
+    // search. Best-effort, non-blocking — node is already stored.
+    await runAutoEmbed(nodeIds, { embedNodes: brain.embedNodes, log: jobLog });
 
     // Auto-triage: newly opened GitHub issues only. Best-effort — never let a
     // triage failure fail the ingest job.

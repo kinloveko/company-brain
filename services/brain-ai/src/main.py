@@ -10,6 +10,7 @@ from src.env import settings
 from src.graph import EntityContext, PersonRank
 from src.graph import get_entity_context as do_entity
 from src.graph import who_knows_about as do_who_knows
+from src.node_embed import embed_nodes as do_embed_nodes
 from src.rag import AnswerResponse, LLMBusyError
 from src.rag import answer as do_answer
 from src.rag import AnthropicLLM
@@ -48,6 +49,14 @@ class WhoKnowsRequest(BaseModel):
     topic: str
     limit: int = Field(default=5, ge=1, le=20)
     relation: str | None = Field(default=None)
+
+
+class EmbedNodeRequest(BaseModel):
+    node_ids: list[str] = Field(min_length=1)
+
+
+class EmbedNodeResponse(BaseModel):
+    embedded: int
 
 
 @app.get("/health")
@@ -93,6 +102,15 @@ def who_knows_endpoint(req: WhoKnowsRequest) -> list[PersonRank]:
         req.limit,
         relation=req.relation,
     )
+
+
+@app.post("/embed-node", response_model=EmbedNodeResponse)
+def embed_node_endpoint(req: EmbedNodeRequest) -> EmbedNodeResponse | JSONResponse:
+    try:
+        count = do_embed_nodes(req.node_ids, _embedder, settings.DATABASE_URL)
+        return EmbedNodeResponse(embedded=count)
+    except EmbedBusyError:
+        return _BUSY_RESPONSE
 
 
 @app.get("/stats", response_model=StatsResponse)

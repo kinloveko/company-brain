@@ -24,6 +24,10 @@ from src.env import settings
 _PERSONS: list[dict[str, str]] = [
     {"external_id": "seed-person-billing", "label": "Billing Bot"},
     {"external_id": "seed-person-auth", "label": "Auth Bot"},
+    # Imbalanced-volume scenario: Volume Val has many loosely-related tickets,
+    # Focus Fred has fewer tickets tightly-related to one topic (kubernetes).
+    {"external_id": "seed-person-volume", "label": "Volume Val"},
+    {"external_id": "seed-person-focus", "label": "Focus Fred"},
 ]
 
 # Ticket text is what gets embedded — themed wording so semantic search
@@ -64,6 +68,45 @@ _TICKETS: list[dict[str, str]] = [
         "label": "Password reset email never delivered",
         "text": "Password reset email never delivered, user locked out of their account login",
         "resolver": "seed-person-auth",
+    },
+    # Volume Val: 4 loosely-related tickets, none about kubernetes. None should
+    # clear the relevance threshold for a kubernetes query, so Val scores ~0.
+    {
+        "external_id": "seed-volume-1",
+        "label": "Update the onboarding documentation",
+        "text": "Update the onboarding documentation for new hires in the handbook",
+        "resolver": "seed-person-volume",
+    },
+    {
+        "external_id": "seed-volume-2",
+        "label": "Rename the marketing landing page button",
+        "text": "Rename the call to action button on the marketing landing page",
+        "resolver": "seed-person-volume",
+    },
+    {
+        "external_id": "seed-volume-3",
+        "label": "Schedule the quarterly team offsite",
+        "text": "Schedule and book the venue for the quarterly team offsite event",
+        "resolver": "seed-person-volume",
+    },
+    {
+        "external_id": "seed-volume-4",
+        "label": "Translate the help center into Spanish",
+        "text": "Translate the help center articles into Spanish for localization",
+        "resolver": "seed-person-volume",
+    },
+    # Focus Fred: 2 tickets tightly-related to kubernetes pod crashes.
+    {
+        "external_id": "seed-focus-1",
+        "label": "Kubernetes pod crashlooping on deploy",
+        "text": "Kubernetes pod is crashlooping on deploy, container restarts repeatedly in the cluster",
+        "resolver": "seed-person-focus",
+    },
+    {
+        "external_id": "seed-focus-2",
+        "label": "Pod OOMKilled in the production cluster",
+        "text": "Kubernetes pod OOMKilled in the production cluster, container exceeded memory limit",
+        "resolver": "seed-person-focus",
     },
 ]
 

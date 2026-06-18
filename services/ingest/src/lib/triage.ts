@@ -5,18 +5,21 @@ import type {
   CreateJiraIssueResult,
 } from "./jira-client.js";
 
-// ── confidence gate (Rock 2's rule) ───────────────────────────────────────────
-// Confident = top scores >= 2 AND strictly beats #2. A lone qualifier with
-// score >= 2 counts: with the resolved_by filter that means they actually
-// resolved 2+ similar issues and no one else did.
+// ── confidence gate (relevance-sum scale) ─────────────────────────────────────
+// Scores are sums of above-threshold cosine similarities (content relevance).
+// Confident = top clears minScore AND beats #2 by at least margin. A lone
+// qualifier is confident only if its summed relevance clears minScore — one
+// ticket grazing the relevance bar is not enough to auto-assign.
 
-const MIN_SCORE = 2;
-
-export function confidentWinner(ranked: PersonRank[]): PersonRank | null {
+export function confidentWinner(
+  ranked: PersonRank[],
+  minScore: number,
+  margin: number,
+): PersonRank | null {
   const top = ranked[0];
-  if (top === undefined || top.score < MIN_SCORE) return null;
+  if (top === undefined || top.score < minScore) return null;
   const second = ranked[1];
-  if (second !== undefined && second.score >= top.score) return null;
+  if (second !== undefined && top.score - second.score < margin) return null;
   return top;
 }
 
@@ -38,6 +41,8 @@ export interface TriageDeps {
     summary: string,
   ): Promise<void>;
   autoAssign: boolean;
+  confidenceMinScore: number;
+  confidenceMargin: number;
   log: TriageLogger;
 }
 
@@ -96,7 +101,11 @@ export async function runAutoTriage(
     return { action: "skipped", reason: "decide-failed" };
   }
 
-  const winner = confidentWinner(ranked);
+  const winner = confidentWinner(
+    ranked,
+    deps.confidenceMinScore,
+    deps.confidenceMargin,
+  );
   const isJiraPerson = winner !== null && winner.person.source === "jira";
   const willAssign = deps.autoAssign && winner !== null && isJiraPerson;
 

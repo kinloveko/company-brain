@@ -22,6 +22,8 @@ function triageDeps(jobLog: pino.Logger): TriageDeps {
     hasTriggered,
     recordTrigger,
     autoAssign: env.AUTO_ASSIGN,
+    confidenceMinScore: env.WHO_KNOWS_MIN_CONFIDENT_SCORE,
+    confidenceMargin: env.WHO_KNOWS_CONFIDENT_MARGIN,
     log: jobLog,
   };
 }

@@ -128,3 +128,54 @@ Before any Jira write, the worker checks for an existing
 `github_issue --triggered--> jira_issue` edge and skips if present. The check
 runs *before* `createJiraIssue`, so a redelivered webhook never creates a second
 ticket — dedup-before-act, not create-then-dedupe.
+
+---
+
+## ADR-005 — who_knows_about scoring: relevance-sum, not count
+
+**Status:** Accepted
+
+**Context:**
+The original `who_knows_about` took the top-K semantically-nearest nodes and
+**counted** how many linked to each person. Highest count won. This is
+volume-dominated: a person with 5 loosely-related resolved tickets outranks a
+person with 2 tightly-related ones, even when the 2 are squarely on the query
+topic. Auto-triage then routes to the busiest resolver, not the most relevant.
+
+**Decision:**
+Score by **content relevance**. For each person, sum the cosine similarities
+(to the query) of their connected tickets that clear a relevance threshold;
+irrelevant tickets contribute 0. Rank by that sum — closeness drives the
+ranking and count is only a tiebreaker (more *genuinely-relevant* tickets add
+more). `PersonRank.score` is now a float.
+
+Confidence gate (similarity terms): a winner is confident only if its summed
+relevance clears `MIN_CONFIDENT_SCORE` **and** beats #2 by `CONFIDENT_MARGIN`.
+Below that → no confident owner → suggest-only (downstream behavior unchanged).
+
+**Thresholds (tuned on real voyage-3 embeddings, not guessed):**
+- `RELEVANCE_THRESHOLD = 0.40` — measured cosine sims put on-topic resolved
+  tickets at ≥0.43 and off-topic at ≤0.28; 0.40 sits in that gap. 0.50 was
+  rejected: it discarded genuinely-relevant tickets and collapsed the sum to a
+  single best match, defeating the tiebreaker.
+- `MIN_CONFIDENT_SCORE = 0.70` — one ticket grazing the 0.40 bar (sum 0.40)
+  must not auto-assign; 0.70 requires either one strong match (≥0.70, a
+  near-duplicate already resolved) or several moderate ones. Real experts score
+  1.2–1.5.
+- `CONFIDENT_MARGIN = 0.15` — real winning margins are 0.8+; 0.15 blocks
+  near-ties so two comparable experts fall back to suggest-only.
+
+All three are env-configurable (`WHO_KNOWS_*`); defaults live in code.
+
+**Verification (real data):**
+- Discrimination eval (Billing vs Auth) still passes 8/8 under the new scoring.
+- New imbalanced-volume eval case locks the fix: a focused resolver with 2
+  tightly-related tickets outranks a high-volume resolver with 4 loose ones.
+- Live: for a "testing script" query, Gibsonder (2 testing tickets, sum 1.33)
+  ranks above kin (5 login/dashboard/AI tickets, all below threshold → 0).
+
+**Trade-off:**
+The relevance query scans a person's connected tickets rather than a fixed
+top-K, so cost grows with graph size; acceptable at current scale and bounded
+by the relation filter (`resolved_by`). The thresholds are embedding-model
+specific — changing the embedding model requires re-measuring and re-tuning.

@@ -90,18 +90,18 @@ def test_entity_incoming_edge_orients_relationship() -> None:
 
 def _who_rows(
     person_id: str,
-    pairs: list[tuple[str, str]],
+    triples: list[tuple[str, str, float]],
     source: str = "jira",
     external_id: str = "acc-1",
 ) -> list[tuple[object, ...]]:
-    # row: (person_id, label, source, external_id, via_id, via_label)
+    # row: (person_id, label, source, external_id, via_id, via_label, sim)
     return [
-        (person_id, "Kenneth Dela Cruz", source, external_id, vid, vlabel)
-        for vid, vlabel in pairs
+        (person_id, "Kenneth Dela Cruz", source, external_id, vid, vlabel, sim)
+        for vid, vlabel, sim in triples
     ]
 
 
-def test_who_knows_single_person_ranks_sensibly() -> None:
+def test_who_knows_score_is_sum_of_similarities() -> None:
     embedder = MagicMock()
     embedder.embed.return_value = [[0.1] * 1024]
     person_id = str(uuid.uuid4())
@@ -112,7 +112,7 @@ def test_who_knows_single_person_ranks_sensibly() -> None:
         connect.return_value.__enter__.return_value = conn
         conn.execute.return_value.fetchall.return_value = _who_rows(
             person_id,
-            [(via1, "Testing ticket"), (via2, "Brain:Ticket for queue")],
+            [(via1, "Testing ticket", 0.6), (via2, "Brain:Ticket for queue", 0.5)],
         )
 
         result = who_knows_about("queue", embedder, "postgresql://test")
@@ -121,8 +121,37 @@ def test_who_knows_single_person_ranks_sensibly() -> None:
     assert result[0].person.label == "Kenneth Dela Cruz"
     assert result[0].person.source == "jira"
     assert result[0].person.external_id == "acc-1"
-    assert result[0].score == 2
+    # SUM of the two similarities, not the count.
+    assert result[0].score == 1.1
     assert set(result[0].via) == {"Testing ticket", "Brain:Ticket for queue"}
+
+
+def test_who_knows_focused_beats_volume_after_threshold() -> None:
+    # The bug, at the unit boundary: the SQL threshold has already dropped the
+    # high-volume resolver's loosely-related tickets, so only one grazing ticket
+    # survives for them. The focused resolver's two close tickets win on summed
+    # relevance even though, by raw count pre-filter, volume had more.
+    embedder = MagicMock()
+    embedder.embed.return_value = [[0.1] * 1024]
+    focused, volume = str(uuid.uuid4()), str(uuid.uuid4())
+    rows = [
+        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T1", 0.72),
+        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T2", 0.61),
+        # volume's loose tickets were filtered out by the SQL threshold; only
+        # one grazing ticket remains.
+        (volume, "Volume", "jira", "acc-v", str(uuid.uuid4()), "L1", 0.41),
+    ]
+
+    with patch("src.graph.psycopg.connect") as connect:
+        conn = MagicMock()
+        connect.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = rows
+
+        result = who_knows_about("topic", embedder, "postgresql://test")
+
+    assert [r.person.label for r in result] == ["Focused", "Volume"]
+    assert result[0].score == 1.33
+    assert result[1].score == 0.41
 
 
 def test_who_knows_relation_filter_passed_to_query() -> None:
@@ -179,11 +208,11 @@ def test_who_knows_dedupes_via_and_ranks_by_score() -> None:
     alice, bob = str(uuid.uuid4()), str(uuid.uuid4())
     via1, via2 = str(uuid.uuid4()), str(uuid.uuid4())
     rows = [
-        (alice, "Alice", "jira", "acc-a", via1, "Ticket A"),
+        (alice, "Alice", "jira", "acc-a", via1, "Ticket A", 0.5),
         # duplicate via — must not double-count
-        (alice, "Alice", "jira", "acc-a", via1, "Ticket A"),
-        (alice, "Alice", "jira", "acc-a", via2, "Ticket B"),
-        (bob, "Bob", "jira", "acc-b", via1, "Ticket A"),
+        (alice, "Alice", "jira", "acc-a", via1, "Ticket A", 0.5),
+        (alice, "Alice", "jira", "acc-a", via2, "Ticket B", 0.5),
+        (bob, "Bob", "jira", "acc-b", via1, "Ticket A", 0.5),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -194,8 +223,8 @@ def test_who_knows_dedupes_via_and_ranks_by_score() -> None:
         result = who_knows_about("ticket", embedder, "postgresql://test", limit=5)
 
     assert [r.person.label for r in result] == ["Alice", "Bob"]
-    assert result[0].score == 2
-    assert result[1].score == 1
+    assert result[0].score == 1.0  # two unique tickets, 0.5 each
+    assert result[1].score == 0.5
 
 
 def test_who_knows_respects_limit() -> None:
@@ -205,7 +234,7 @@ def test_who_knows_respects_limit() -> None:
     for i in range(4):
         pid = str(uuid.uuid4())
         rows.append(
-            (pid, f"Person {i}", "jira", f"acc-{i}", str(uuid.uuid4()), "Ticket")
+            (pid, f"Person {i}", "jira", f"acc-{i}", str(uuid.uuid4()), "Ticket", 0.5)
         )
 
     with patch("src.graph.psycopg.connect") as connect:

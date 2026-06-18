@@ -16,7 +16,7 @@
   },
   {
     "id": "a1",
-    "topic": "login broken",
+    "topic": "oauth access token expired and was rejected by the api",
     "expect_top": "Auth Bot"
   },
   {
@@ -31,7 +31,12 @@
   },
   {
     "id": "amb1",
-    "topic": "team lunch venue preferences for the offsite",
+    "topic": "weather forecast for the weekend mountain hike",
     "expect_top": null
+  },
+  {
+    "id": "imb1",
+    "topic": "kubernetes pod keeps crashing in production",
+    "expect_top": "Focus Fred"
   }
 ]

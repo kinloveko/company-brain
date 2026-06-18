@@ -8,4 +8,5 @@
 
 | Date | Accuracy | Config |
 |---|---|---|
-| 2026-06-17 | 7/7 (100%) | top_k=4 |
+| 2026-06-17 | 7/7 (100%) | top_k=4 (count-based, pre-relevance) |
+| 2026-06-18 | 8/8 (100%) | relevance-sum, thresh=0.40, conf=0.70, margin=0.15 |

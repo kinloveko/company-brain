@@ -47,17 +47,18 @@ export function mapJiraIssueEvent(event: JiraIssueEvent): GraphPayload {
     edges.push({ fromExternalId: issue.id, toExternalId: fields.reporter.accountId, type: "reported_by" });
   }
 
-  // A transition into a "done"-category status resolves the issue; the actor
-  // who triggered the update is the resolver.
+  // A transition into a "done"-category status resolves the issue. The
+  // resolver is the assignee — the person who owned the work — NOT the actor
+  // who clicked the transition (often an admin/lead who closes everyone's
+  // tickets, which would attribute all expertise to one person). Skip when
+  // there is no assignee to credit.
   if (
     event.webhookEvent === "jira:issue_updated" &&
     fields.status.statusCategory?.key === "done" &&
-    event.user
+    fields.assignee !== null
   ) {
-    if (!nodes.some((n) => n.externalId === event.user?.accountId)) {
-      nodes.push(personNode(event.user));
-    }
-    edges.push({ fromExternalId: issue.id, toExternalId: event.user.accountId, type: "resolved_by" });
+    // The assignee node was already added by the assigned_to block above.
+    edges.push({ fromExternalId: issue.id, toExternalId: fields.assignee.accountId, type: "resolved_by" });
   }
 
   return { nodes, edges };

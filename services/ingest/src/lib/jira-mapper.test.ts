@@ -81,27 +81,34 @@ describe("mapJiraIssueEvent", () => {
   });
 });
 
-const resolver = { accountId: "acc-9", displayName: "Carol", emailAddress: "carol@example.com" };
+// The actor who clicks Done (top-level webhook `user`) — deliberately a
+// different person than the assignee, to prove resolved_by ignores the actor.
+const actor = { accountId: "acc-actor", displayName: "Admin", emailAddress: "admin@example.com" };
 
 function makeDoneTransition(
-  overrides: { user?: JiraIssueEvent["user"]; statusCategoryKey?: string } = {},
+  overrides: {
+    assignee?: JiraIssueEvent["issue"]["fields"]["assignee"];
+    statusCategoryKey?: string;
+  } = {},
 ): JiraIssueEvent {
   const base = makeEvent({
+    assignee: "assignee" in overrides ? overrides.assignee : assignee,
     status: { name: "Done", statusCategory: { key: overrides.statusCategoryKey ?? "done" } },
   });
   return {
     ...base,
     webhookEvent: "jira:issue_updated",
-    user: "user" in overrides ? overrides.user : resolver,
+    user: actor,
   };
 }
 
 describe("mapJiraIssueEvent resolved_by", () => {
-  it("issue_updated transition to done-category with user → resolved_by edge to user", () => {
+  it("done-category transition → resolved_by points to the assignee, not the actor", () => {
     const { nodes, edges } = mapJiraIssueEvent(makeDoneTransition());
     const resolved = edges.find((e) => e.type === "resolved_by");
-    expect(resolved?.toExternalId).toBe("acc-9");
-    expect(nodes.find((n) => n.externalId === "acc-9")?.label).toBe("Carol");
+    expect(resolved?.toExternalId).toBe("acc-1"); // assignee, not acc-actor
+    expect(nodes.find((n) => n.externalId === "acc-1")?.label).toBe("Alice");
+    expect(edges.some((e) => e.toExternalId === "acc-actor")).toBe(false);
   });
 
   it("transition to non-done category → no resolved_by", () => {
@@ -109,14 +116,17 @@ describe("mapJiraIssueEvent resolved_by", () => {
     expect(edges.find((e) => e.type === "resolved_by")).toBeUndefined();
   });
 
-  it("done transition with missing user → no resolved_by (null-safe)", () => {
-    const { edges } = mapJiraIssueEvent(makeDoneTransition({ user: null }));
+  it("done transition with no assignee → no resolved_by (null-safe)", () => {
+    const { edges } = mapJiraIssueEvent(makeDoneTransition({ assignee: null }));
     expect(edges.find((e) => e.type === "resolved_by")).toBeUndefined();
   });
 
   it("done status on issue_created (not updated) → no resolved_by", () => {
-    const event = makeEvent({ status: { name: "Done", statusCategory: { key: "done" } } });
-    const { edges } = mapJiraIssueEvent({ ...event, user: resolver });
+    const event = makeEvent({
+      assignee,
+      status: { name: "Done", statusCategory: { key: "done" } },
+    });
+    const { edges } = mapJiraIssueEvent({ ...event, user: actor });
     expect(edges.find((e) => e.type === "resolved_by")).toBeUndefined();
   });
 });

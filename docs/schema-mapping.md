@@ -33,9 +33,12 @@ event's `sender` (the closer), which may differ from the assignee. Skipped when
 | `jira:issue_created` / `jira:issue_updated` | issue webhook | `issue` (the ticket), `person` (assignee), `person` (reporter), `person` (resolver, on done transition) | `issue` → `assigned_to` → `person`, `issue` → `reported_by` → `person`, `issue` → `resolved_by` → `person` |
 
 **`resolved_by`** is created on `jira:issue_updated` when the issue's
-`status.statusCategory.key === "done"`. The target is the webhook's top-level
-`user` (the actor who triggered the transition). Skipped when `user` is absent
-or the status is not in the done category.
+`status.statusCategory.key === "done"`. The target is **`fields.assignee`** —
+the person who owned the work — **not** the webhook actor (`user`). In many
+workflows a single lead/admin performs every Done transition, so the actor
+would attribute all resolutions to one account and make `who_knows_about`
+useless; the assignee is the meaningful signal. Skipped when there is no
+assignee, or the status is not in the done category.
 
 **Node fields:**
 

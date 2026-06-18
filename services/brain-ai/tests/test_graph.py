@@ -88,9 +88,17 @@ def test_entity_incoming_edge_orients_relationship() -> None:
     assert rel.to_label == "Kenneth Dela Cruz"
 
 
-def _who_rows(person_id: str, pairs: list[tuple[str, str]]) -> list[tuple[object, ...]]:
-    # pairs: (via_id, via_label)
-    return [(person_id, "Kenneth Dela Cruz", vid, vlabel) for vid, vlabel in pairs]
+def _who_rows(
+    person_id: str,
+    pairs: list[tuple[str, str]],
+    source: str = "jira",
+    external_id: str = "acc-1",
+) -> list[tuple[object, ...]]:
+    # row: (person_id, label, source, external_id, via_id, via_label)
+    return [
+        (person_id, "Kenneth Dela Cruz", source, external_id, vid, vlabel)
+        for vid, vlabel in pairs
+    ]
 
 
 def test_who_knows_single_person_ranks_sensibly() -> None:
@@ -111,8 +119,44 @@ def test_who_knows_single_person_ranks_sensibly() -> None:
 
     assert len(result) == 1
     assert result[0].person.label == "Kenneth Dela Cruz"
+    assert result[0].person.source == "jira"
+    assert result[0].person.external_id == "acc-1"
     assert result[0].score == 2
     assert set(result[0].via) == {"Testing ticket", "Brain:Ticket for queue"}
+
+
+def test_who_knows_relation_filter_passed_to_query() -> None:
+    embedder = MagicMock()
+    embedder.embed.return_value = [[0.1] * 1024]
+
+    with patch("src.graph.psycopg.connect") as connect:
+        conn = MagicMock()
+        connect.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = []
+
+        who_knows_about(
+            "billing", embedder, "postgresql://test", relation="resolved_by"
+        )
+
+    sql, params = conn.execute.call_args.args
+    assert "AND e.type = %s" in sql
+    assert params[-1] == "resolved_by"
+
+
+def test_who_knows_no_relation_omits_type_filter() -> None:
+    embedder = MagicMock()
+    embedder.embed.return_value = [[0.1] * 1024]
+
+    with patch("src.graph.psycopg.connect") as connect:
+        conn = MagicMock()
+        connect.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = []
+
+        who_knows_about("billing", embedder, "postgresql://test")
+
+    sql, params = conn.execute.call_args.args
+    assert "AND e.type = %s" not in sql
+    assert len(params) == 2
 
 
 def test_who_knows_empty_returns_empty_list() -> None:
@@ -135,10 +179,11 @@ def test_who_knows_dedupes_via_and_ranks_by_score() -> None:
     alice, bob = str(uuid.uuid4()), str(uuid.uuid4())
     via1, via2 = str(uuid.uuid4()), str(uuid.uuid4())
     rows = [
-        (alice, "Alice", via1, "Ticket A"),
-        (alice, "Alice", via1, "Ticket A"),  # duplicate via — must not double-count
-        (alice, "Alice", via2, "Ticket B"),
-        (bob, "Bob", via1, "Ticket A"),
+        (alice, "Alice", "jira", "acc-a", via1, "Ticket A"),
+        # duplicate via — must not double-count
+        (alice, "Alice", "jira", "acc-a", via1, "Ticket A"),
+        (alice, "Alice", "jira", "acc-a", via2, "Ticket B"),
+        (bob, "Bob", "jira", "acc-b", via1, "Ticket A"),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -159,7 +204,9 @@ def test_who_knows_respects_limit() -> None:
     rows = []
     for i in range(4):
         pid = str(uuid.uuid4())
-        rows.append((pid, f"Person {i}", str(uuid.uuid4()), "Ticket"))
+        rows.append(
+            (pid, f"Person {i}", "jira", f"acc-{i}", str(uuid.uuid4()), "Ticket")
+        )
 
     with patch("src.graph.psycopg.connect") as connect:
         conn = MagicMock()

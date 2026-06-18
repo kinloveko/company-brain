@@ -85,3 +85,46 @@ An extra network hop per tool call vs. direct DB access. Acceptable: brain-ai is
 local, the payloads are small, and the isolation keeps the MCP server stateless and
 trivially restartable. Tool failures (brain-ai down, bad shape) return structured
 tool errors (`isError: true`) rather than crashing the stdio session.
+
+---
+
+## ADR-004 — auto-triage defaults to suggest-only (`AUTO_ASSIGN=false`)
+
+**Status:** Accepted
+
+**Context:**
+When a GitHub issue is opened, the worker runs observe→decide→act: it ranks
+proven resolvers via `who_knows_about(..., relation="resolved_by")`, applies a
+confidence gate (score ≥ 2 and strictly beats #2), and creates a Jira ticket. The
+question is whether a confident decision should *automatically assign* the ticket
+to the winner, or only *suggest* them for a human to confirm.
+
+**Decision:**
+Assignment is gated by an env flag `AUTO_ASSIGN`, defaulting to `false`
+(suggest-only). With it off, every triaged ticket is created **unassigned**, with
+the suggested owner written into the description and logged. Only with
+`AUTO_ASSIGN=true` does a confident, Jira-identified winner get assigned.
+
+**Reasoning:**
+- An automated assignment acts on a *statistical* signal (semantic similarity +
+  resolved-by history). It can be wrong, and a wrong assignment quietly puts work
+  on the wrong person — eroding trust in the whole system.
+- Suggest-only keeps a human in the loop for the irreversible-feeling part
+  (ownership) while still capturing the value (ticket created, owner proposed,
+  evidence linked).
+- The safe default must be the one that fails least harmfully. A missing
+  assignment is trivially fixed; a wrong one is annoying and may go unnoticed.
+- The capability is fully built and tested, so flipping `AUTO_ASSIGN=true` in an
+  environment that trusts the signal is a one-line change — opt-in, not opt-out.
+
+**Trade-off:**
+Suggest-only means a human still does the final assignment click. Accepted: the
+cost is one human action; the alternative risks silent mis-assignment. Confidence
+in the ranking (see the Rock 2 discrimination eval) can justify enabling
+auto-assign later per-environment.
+
+**Idempotency note:**
+Before any Jira write, the worker checks for an existing
+`github_issue --triggered--> jira_issue` edge and skips if present. The check
+runs *before* `createJiraIssue`, so a redelivered webhook never creates a second
+ticket — dedup-before-act, not create-then-dedupe.

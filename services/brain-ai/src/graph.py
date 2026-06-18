@@ -36,6 +36,8 @@ class EntityContext(BaseModel):
 class PersonRef(BaseModel):
     id: str
     label: str
+    source: str
+    external_id: str
 
 
 class PersonRank(BaseModel):
@@ -120,15 +122,27 @@ def who_knows_about(
     db_url: str,
     limit: int = 5,
     top_k: int = 10,
+    relation: str | None = None,
 ) -> list[PersonRank]:
+    """Rank people connected to the topic's nearest nodes.
+
+    When ``relation`` is given (e.g. ``"resolved_by"``), only edges of that
+    type count — used by auto-triage to consider proven resolvers alone.
+    """
     vecs = embedder.embed([topic])
     if not vecs:
         return []
     vector_str = "[" + ",".join(str(v) for v in vecs[0]) + "]"
 
+    # Optional edge-type filter. Parameterised — never interpolated.
+    relation_clause = "AND e.type = %s" if relation is not None else ""
+    params: tuple[object, ...] = (
+        (vector_str, top_k, relation) if relation is not None else (vector_str, top_k)
+    )
+
     with psycopg.connect(db_url) as conn:
         rows = conn.execute(
-            """
+            f"""
             WITH matched AS (
                 SELECT id, label
                 FROM nodes
@@ -136,26 +150,32 @@ def who_knows_about(
                 ORDER BY embedding <=> %s::vector
                 LIMIT %s
             )
-            SELECT p.id, p.label, m.id AS via_id, m.label AS via_label
+            SELECT p.id, p.label, p.source, p.external_id,
+                   m.id AS via_id, m.label AS via_label
             FROM matched m
             JOIN edges e ON e.from_id = m.id OR e.to_id = m.id
             JOIN nodes p
                 ON p.id = (CASE WHEN e.from_id = m.id THEN e.to_id ELSE e.from_id END)
-            WHERE p.type = 'person'
+            WHERE p.type = 'person' {relation_clause}
             """,
-            (vector_str, top_k),
+            params,
         ).fetchall()
 
     order: list[str] = []
-    labels: dict[str, str] = {}
+    refs: dict[str, PersonRef] = {}
     via_ids: dict[str, set[str]] = {}
     via_labels: dict[str, list[str]] = {}
-    for pid_raw, plabel, via_id_raw, via_label in rows:
+    for pid_raw, plabel, psource, pexternal_id, via_id_raw, via_label in rows:
         pid = str(pid_raw)
         via_id = str(via_id_raw)
         if pid not in via_ids:
             order.append(pid)
-            labels[pid] = str(plabel)
+            refs[pid] = PersonRef(
+                id=pid,
+                label=str(plabel),
+                source=str(psource),
+                external_id=str(pexternal_id),
+            )
             via_ids[pid] = set()
             via_labels[pid] = []
         if via_id not in via_ids[pid]:
@@ -164,7 +184,7 @@ def who_knows_about(
 
     ranked = [
         PersonRank(
-            person=PersonRef(id=pid, label=labels[pid]),
+            person=refs[pid],
             score=len(via_ids[pid]),
             via=via_labels[pid],
         )

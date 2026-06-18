@@ -5,8 +5,26 @@ import type { IngestJobData } from "./ingest-queue.js";
 import { redisConnection } from "./ingest-queue.js";
 import { routeToAdapter } from "./route-adapter.js";
 import { upsertGraph } from "../lib/upsert-graph.js";
+import { env } from "../env.js";
+import { createBrainClient } from "../lib/brain-client.js";
+import { createJiraIssue } from "../lib/jira-client.js";
+import { runAutoTriage, type TriageDeps } from "../lib/triage.js";
+import { hasTriggered, recordTrigger } from "../lib/triage-store.js";
 
 const log = pino({ level: process.env["LOG_LEVEL"] ?? "info" });
+
+const brain = createBrainClient(env.BRAIN_AI_URL);
+
+function triageDeps(jobLog: pino.Logger): TriageDeps {
+  return {
+    whoKnows: (topic, opts) => brain.whoKnows(topic, opts),
+    createIssue: (input) => createJiraIssue(input),
+    hasTriggered,
+    recordTrigger,
+    autoAssign: env.AUTO_ASSIGN,
+    log: jobLog,
+  };
+}
 
 const worker = new Worker<IngestJobData>(
   "ingest",
@@ -22,6 +40,18 @@ const worker = new Worker<IngestJobData>(
     }
 
     await upsertGraph(graph.nodes, graph.edges);
+
+    // Auto-triage: newly opened GitHub issues only. Best-effort — never let a
+    // triage failure fail the ingest job.
+    if (source === "github") {
+      try {
+        const outcome = await runAutoTriage(raw, triageDeps(jobLog));
+        jobLog.info({ msg: "triage.outcome", outcome });
+      } catch (err) {
+        jobLog.error({ msg: "triage.unexpected_error", err });
+      }
+    }
+
     jobLog.info({ msg: "done" });
   },
   { connection: redisConnection },

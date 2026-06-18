@@ -47,6 +47,7 @@ class EntityRequest(BaseModel):
 class WhoKnowsRequest(BaseModel):
     topic: str
     limit: int = Field(default=5, ge=1, le=20)
+    relation: str | None = Field(default=None)
 
 
 @app.get("/health")
@@ -85,7 +86,13 @@ def entity_endpoint(req: EntityRequest) -> EntityContext:
 
 @app.post("/who-knows", response_model=list[PersonRank])
 def who_knows_endpoint(req: WhoKnowsRequest) -> list[PersonRank]:
-    return do_who_knows(req.topic, _embedder, settings.DATABASE_URL, req.limit)
+    return do_who_knows(
+        req.topic,
+        _embedder,
+        settings.DATABASE_URL,
+        req.limit,
+        relation=req.relation,
+    )
 
 
 @app.get("/stats", response_model=StatsResponse)

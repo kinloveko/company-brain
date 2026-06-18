@@ -45,6 +45,7 @@ const worker = new Worker<IngestJobData>(
     // triage failure fail the ingest job.
     if (source === "github") {
       try {
+        jobLog.info({ msg: "triage.invoke", externalId });
         const outcome = await runAutoTriage(raw, triageDeps(jobLog));
         jobLog.info({ msg: "triage.outcome", outcome });
       } catch (err) {

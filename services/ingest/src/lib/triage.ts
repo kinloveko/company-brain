@@ -71,6 +71,8 @@ export async function runAutoTriage(
   const summary = issue.title;
   const body = issue.body ?? "";
 
+  deps.log.info({ msg: "triage.start", githubExternalId, summary });
+
   // IDEMPOTENCY — checked BEFORE any Jira write so a redelivered webhook
   // never creates the ticket in the first place.
   try {
@@ -97,6 +99,16 @@ export async function runAutoTriage(
   const winner = confidentWinner(ranked);
   const isJiraPerson = winner !== null && winner.person.source === "jira";
   const willAssign = deps.autoAssign && winner !== null && isJiraPerson;
+
+  deps.log.info({
+    msg: "triage.decision",
+    githubExternalId,
+    candidates: ranked.length,
+    topScore: ranked[0]?.score ?? 0,
+    winner: winner?.person.label ?? null,
+    confident: winner !== null,
+    willAssign,
+  });
 
   // Compose description with a flag explaining the disposition.
   let prefix: string;

@@ -1,12 +1,18 @@
 import { db } from "../db.js";
 import type { GraphEdge, GraphNode } from "./adapter.js";
 
-export async function upsertGraph(nodes: GraphNode[], edges: GraphEdge[]): Promise<void> {
+// Returns the UUIDs of the upserted nodes (deduped, insertion order) so the
+// caller can trigger embedding for exactly those nodes.
+export async function upsertGraph(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+): Promise<string[]> {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
 
     const uuidByExternalId = new Map<string, string>();
+    const nodeIds: string[] = [];
     for (const node of nodes) {
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO nodes (source, external_id, type, label, properties)
@@ -18,6 +24,7 @@ export async function upsertGraph(nodes: GraphNode[], edges: GraphEdge[]): Promi
       );
       const id = rows[0]?.id;
       if (id === undefined) throw new Error(`node upsert returned no id for externalId=${node.externalId}`);
+      if (!uuidByExternalId.has(node.externalId)) nodeIds.push(id);
       uuidByExternalId.set(node.externalId, id);
     }
 
@@ -34,6 +41,7 @@ export async function upsertGraph(nodes: GraphNode[], edges: GraphEdge[]): Promi
     }
 
     await client.query("COMMIT");
+    return nodeIds;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;

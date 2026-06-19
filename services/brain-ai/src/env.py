@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str
     VOYAGE_API_KEY: str
 
+    # who_knows_about relevance scoring: a resolved ticket counts toward a
+    # person's score only if its cosine similarity to the query is at least
+    # this. Tuned against real voyage-3 embeddings — sits in the measured gap
+    # between on-topic (>=0.43) and off-topic (<=0.28) resolved tickets.
+    WHO_KNOWS_RELEVANCE_THRESHOLD: float = 0.40
+
     # Comma-separated allowlist of browser origins permitted to call the API.
     # Override in deployment (e.g. the cloud dashboard origin) without code change.
     CORS_ALLOW_ORIGINS: str = "http://localhost:5173,http://localhost:4173"

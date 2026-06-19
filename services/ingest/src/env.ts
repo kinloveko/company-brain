@@ -17,6 +17,13 @@ const schema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  // who_knows confidence gate (similarity-sum scale). A winner is confident
+  // only if its summed relevance clears MIN_CONFIDENT_SCORE and beats #2 by
+  // CONFIDENT_MARGIN. Tuned on real voyage-3 sims: genuine experts score
+  // 1.2–1.5; one ticket grazing the 0.40 relevance bar (sum 0.40) must NOT
+  // clear 0.70, so a single weak match can't trigger auto-assign.
+  WHO_KNOWS_MIN_CONFIDENT_SCORE: z.coerce.number().default(0.7),
+  WHO_KNOWS_CONFIDENT_MARGIN: z.coerce.number().default(0.15),
 });
 
 const result = schema.safeParse(process.env);

@@ -40,6 +40,9 @@ function openedEvent(id = 101, title = "Login fails", body = "details"): unknown
 
 const noopLog = { info: () => {}, warn: () => {}, error: () => {} };
 
+const MIN = 0.7;
+const MARGIN = 0.15;
+
 function makeDeps(overrides: Partial<TriageDeps> = {}): TriageDeps {
   return {
     whoKnows: vi.fn().mockResolvedValue([]),
@@ -51,31 +54,34 @@ function makeDeps(overrides: Partial<TriageDeps> = {}): TriageDeps {
     hasTriggered: vi.fn().mockResolvedValue(false),
     recordTrigger: vi.fn().mockResolvedValue(undefined),
     autoAssign: false,
+    confidenceMinScore: MIN,
+    confidenceMargin: MARGIN,
     log: noopLog,
     ...overrides,
   };
 }
 
 describe("confidentWinner", () => {
-  it("returns the top when score >= 2 and strictly beats #2", () => {
-    const w = confidentWinner([person("A", 3), person("B", 1)]);
+  it("returns the top when it clears minScore and beats #2 by margin", () => {
+    const w = confidentWinner([person("A", 1.2), person("B", 0.4)], MIN, MARGIN);
     expect(w?.person.label).toBe("A");
   });
 
-  it("returns a lone qualifier with score >= 2", () => {
-    expect(confidentWinner([person("A", 2)])?.person.label).toBe("A");
+  it("returns a lone qualifier that clears minScore", () => {
+    expect(confidentWinner([person("A", 0.8)], MIN, MARGIN)?.person.label).toBe("A");
   });
 
-  it("returns null on a tie at the top", () => {
-    expect(confidentWinner([person("A", 2), person("B", 2)])).toBeNull();
+  it("returns null when the top score is below minScore (one weak match)", () => {
+    // amendment 3: a single ticket grazing the relevance bar is not enough.
+    expect(confidentWinner([person("A", 0.5)], MIN, MARGIN)).toBeNull();
   });
 
-  it("returns null when top score < 2", () => {
-    expect(confidentWinner([person("A", 1)])).toBeNull();
+  it("returns null when top does not beat #2 by the margin", () => {
+    expect(confidentWinner([person("A", 0.8), person("B", 0.7)], MIN, MARGIN)).toBeNull();
   });
 
   it("returns null for an empty ranking", () => {
-    expect(confidentWinner([])).toBeNull();
+    expect(confidentWinner([], MIN, MARGIN)).toBeNull();
   });
 });
 
@@ -128,7 +134,7 @@ describe("runAutoTriage", () => {
   it("low confidence → unassigned ticket flagged for manual triage", async () => {
     const deps = makeDeps({
       autoAssign: true,
-      whoKnows: vi.fn().mockResolvedValue([person("A", 1)]),
+      whoKnows: vi.fn().mockResolvedValue([person("A", 0.5)]),
     });
     const outcome = await runAutoTriage(openedEvent(), deps);
 

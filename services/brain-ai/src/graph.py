@@ -5,6 +5,7 @@ import structlog
 from pydantic import BaseModel, Field
 
 from src.embedder import Embedder
+from src.env import settings
 
 log: structlog.BoundLogger = structlog.get_logger()
 
@@ -41,8 +42,10 @@ class PersonRef(BaseModel):
 
 
 class PersonRank(BaseModel):
+    # score is the SUM of above-threshold cosine similarities of the person's
+    # connected tickets to the query — content relevance, not raw count.
     person: PersonRef
-    score: int
+    score: float
     via: list[str]
 
 
@@ -121,14 +124,21 @@ def who_knows_about(
     embedder: Embedder,
     db_url: str,
     limit: int = 5,
-    top_k: int = 10,
     relation: str | None = None,
+    relevance_threshold: float | None = None,
 ) -> list[PersonRank]:
-    """Rank people connected to the topic's nearest nodes.
+    """Rank people by the content relevance of their connected tickets.
 
-    When ``relation`` is given (e.g. ``"resolved_by"``), only edges of that
-    type count — used by auto-triage to consider proven resolvers alone.
+    For each person, sum the cosine similarities (to the query) of their
+    connected tickets that clear ``relevance_threshold``. Closeness drives the
+    ranking; count is only a tiebreaker (more genuinely-relevant tickets add
+    more). ``relation`` restricts the edge type (e.g. ``"resolved_by"``).
     """
+    threshold = (
+        relevance_threshold
+        if relevance_threshold is not None
+        else settings.WHO_KNOWS_RELEVANCE_THRESHOLD
+    )
     vecs = embedder.embed([topic])
     if not vecs:
         return []
@@ -136,39 +146,38 @@ def who_knows_about(
 
     # Optional edge-type filter. Parameterised — never interpolated.
     relation_clause = "AND e.type = %s" if relation is not None else ""
-    params: tuple[object, ...] = (
-        (vector_str, top_k, relation) if relation is not None else (vector_str, top_k)
-    )
+    base_params: tuple[object, ...] = (vector_str, threshold)
+    params = (*base_params, relation) if relation is not None else base_params
 
     with psycopg.connect(db_url) as conn:
         rows = conn.execute(
             f"""
-            WITH matched AS (
-                SELECT id, label
-                FROM nodes
-                WHERE embedding IS NOT NULL
-                ORDER BY embedding <=> %s::vector
-                LIMIT %s
-            )
+            WITH q AS (SELECT %s::vector AS v)
             SELECT p.id, p.label, p.source, p.external_id,
-                   m.id AS via_id, m.label AS via_label
-            FROM matched m
-            JOIN edges e ON e.from_id = m.id OR e.to_id = m.id
+                   n.id AS via_id, n.label AS via_label,
+                   1 - (n.embedding <=> q.v) AS sim
+            FROM edges e
+            CROSS JOIN q
             JOIN nodes p
-                ON p.id = (CASE WHEN e.from_id = m.id THEN e.to_id ELSE e.from_id END)
-            WHERE p.type = 'person' {relation_clause}
+                ON (p.id = e.from_id OR p.id = e.to_id) AND p.type = 'person'
+            JOIN nodes n
+                ON n.id = (CASE WHEN e.from_id = p.id THEN e.to_id ELSE e.from_id END)
+            WHERE n.embedding IS NOT NULL
+                AND (1 - (n.embedding <=> q.v)) >= %s
+                {relation_clause}
             """,
             params,
         ).fetchall()
 
     order: list[str] = []
     refs: dict[str, PersonRef] = {}
-    via_ids: dict[str, set[str]] = {}
+    seen_via: dict[str, set[str]] = {}
+    scores: dict[str, float] = {}
     via_labels: dict[str, list[str]] = {}
-    for pid_raw, plabel, psource, pexternal_id, via_id_raw, via_label in rows:
+    for pid_raw, plabel, psource, pexternal_id, via_id_raw, via_label, sim in rows:
         pid = str(pid_raw)
         via_id = str(via_id_raw)
-        if pid not in via_ids:
+        if pid not in seen_via:
             order.append(pid)
             refs[pid] = PersonRef(
                 id=pid,
@@ -176,16 +185,19 @@ def who_knows_about(
                 source=str(psource),
                 external_id=str(pexternal_id),
             )
-            via_ids[pid] = set()
+            seen_via[pid] = set()
+            scores[pid] = 0.0
             via_labels[pid] = []
-        if via_id not in via_ids[pid]:
-            via_ids[pid].add(via_id)
+        # A node can connect via several edges; count each contributing node once.
+        if via_id not in seen_via[pid]:
+            seen_via[pid].add(via_id)
+            scores[pid] += float(sim)
             via_labels[pid].append(str(via_label))
 
     ranked = [
         PersonRank(
             person=refs[pid],
-            score=len(via_ids[pid]),
+            score=round(scores[pid], 4),
             via=via_labels[pid],
         )
         for pid in order

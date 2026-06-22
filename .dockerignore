@@ -1,0 +1,26 @@
+# Root build context — used by the brain-ai image (built from repo root so it
+# can include queries/). Keep the context lean; only queries/, services/brain-ai
+# /src, and services/brain-ai/requirements.txt are actually COPYed into the image.
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.pyc
+**/coverage
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+.git
+.gitignore
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.test.ts
+**/gcal-token*.json
+**/credentials*.json
+**/token*.json
+dashboard
+services/mcp-server
+docs
+*.md

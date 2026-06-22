@@ -58,8 +58,6 @@ export async function processMessage(
       assignee: ghIssue.assignee,
     },
     repository: { full_name: msg.repo },
-    // The closer (resolver on a close) comes from the re-fetched issue.
-    sender: ghIssue.closed_by ?? null,
   };
   const { nodes, edges } = mapIssueEvent(event);
   const ids = await deps.persist(nodes, edges);

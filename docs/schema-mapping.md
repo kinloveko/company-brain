@@ -9,20 +9,22 @@ edges in the `nodes` / `edges` tables.
 
 | Event type | Trigger actions | Nodes produced | Edges |
 |---|---|---|---|
-| `issues` | `opened`, `edited`, `closed`, `reopened`, `assigned`, `unassigned` | `issue` (the issue), `person` (assignee, if present), `person` (closer, on resolve) | `issue` → `assigned_to` → `person`, `issue` → `resolved_by` → `person` |
+| `issues` | `opened`, `edited`, `closed`, `reopened`, `assigned`, `unassigned` | `issue` (the issue), `person` (assignee, if present) | `issue` → `assigned_to` → `person`, `issue` → `resolved_by` → `person` |
 
 **`resolved_by`** is created on `action === "closed"` for a plain issue (no
 `merged` field), or for a PR only when `merged === true`. A PR closed without
 merging is abandoned, not resolved, and produces no edge. The target is the
-event's `sender` (the closer), which may differ from the assignee. Skipped when
-`sender` is absent.
+**assignee** — who owned the work — **consistent with Jira and not the closer**
+(crediting the closer would collapse all resolutions onto whoever closes
+issues, the same volume-bias). Skipped when there is no assignee; there is no
+closer fallback.
 
 **Node fields:**
 
 | Node type | `label` | Notable `properties` keys |
 |---|---|---|
 | `issue` | `issue.title` | `number`, `html_url`, `state`, `body` |
-| `person` | `login` (assignee or sender) | `login`, `avatar_url` |
+| `person` | `assignee.login` | `login`, `avatar_url` |
 
 ---
 

@@ -31,8 +31,8 @@ export const IssueEventSchema = z.object({
 export type IssueEvent = z.infer<typeof IssueEventSchema>;
 export type GithubUser = z.infer<typeof GithubUserSchema>;
 
-// Shape returned by GET /repos/{repo}/issues/{number} (re-fetch). closed_by is
-// the user who closed the issue — the resolver on a closed/resolved event.
+// Shape returned by GET /repos/{repo}/issues/{number} (re-fetch). resolved_by
+// credits the assignee (re-fetchable), so the closer is not needed.
 export const GithubRestIssueSchema = z.object({
   id: z.number(),
   number: z.number(),
@@ -41,7 +41,6 @@ export const GithubRestIssueSchema = z.object({
   html_url: z.string().url(),
   state: z.string(),
   assignee: GithubUserSchema.nullable(),
-  closed_by: GithubUserSchema.nullable().optional(),
 });
 
 export type GithubRestIssue = z.infer<typeof GithubRestIssueSchema>;

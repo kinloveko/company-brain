@@ -62,33 +62,29 @@ const assignee = { id: 101, login: "octocat", avatar_url: "https://avatars.githu
 const closer = { id: 202, login: "closer", avatar_url: "https://avatars.githubusercontent.com/u/202" };
 
 describe("mapIssueEvent resolved_by", () => {
-  it("plain issue closed by someone other than assignee → resolved_by to closer + assigned_to to assignee", () => {
-    const { nodes, edges } = mapIssueEvent({
-      action: "closed",
-      issue: { ...baseIssue, state: "closed", assignee },
-      sender: closer,
-    });
-    const resolved = edges.find((e) => e.type === "resolved_by");
-    const assigned = edges.find((e) => e.type === "assigned_to");
-    expect(resolved?.toExternalId).toBe("202");
-    expect(assigned?.toExternalId).toBe("101");
-    expect(nodes.filter((n) => n.type === "person").map((n) => n.externalId).sort()).toEqual(["101", "202"]);
-  });
-
-  it("merged PR closed → resolved_by to closer", () => {
+  it("closed plain issue → resolved_by to the ASSIGNEE, never the closer", () => {
     const { edges } = mapIssueEvent({
       action: "closed",
-      issue: { ...baseIssue, state: "closed", merged: true },
+      issue: { ...baseIssue, state: "closed", assignee },
+      sender: closer, // present, but must NOT be credited
+    });
+    expect(edges.find((e) => e.type === "resolved_by")?.toExternalId).toBe("101");
+    expect(edges.some((e) => e.toExternalId === "202")).toBe(false);
+  });
+
+  it("merged PR closed with assignee → resolved_by to assignee", () => {
+    const { edges } = mapIssueEvent({
+      action: "closed",
+      issue: { ...baseIssue, state: "closed", merged: true, assignee },
       sender: closer,
     });
-    expect(edges.find((e) => e.type === "resolved_by")?.toExternalId).toBe("202");
+    expect(edges.find((e) => e.type === "resolved_by")?.toExternalId).toBe("101");
   });
 
   it("PR closed without merging → no resolved_by", () => {
     const { edges } = mapIssueEvent({
       action: "closed",
-      issue: { ...baseIssue, state: "closed", merged: false },
-      sender: closer,
+      issue: { ...baseIssue, state: "closed", merged: false, assignee },
     });
     expect(edges.find((e) => e.type === "resolved_by")).toBeUndefined();
   });
@@ -97,25 +93,23 @@ describe("mapIssueEvent resolved_by", () => {
     const { edges } = mapIssueEvent({
       action: "edited",
       issue: { ...baseIssue, assignee },
-      sender: closer,
     });
     expect(edges.find((e) => e.type === "resolved_by")).toBeUndefined();
   });
 
-  it("closed with null sender → no resolved_by (null-safe)", () => {
+  it("closed with NO assignee → no resolved_by (no closer fallback)", () => {
     const { edges } = mapIssueEvent({
       action: "closed",
-      issue: { ...baseIssue, state: "closed" },
-      sender: null,
+      issue: { ...baseIssue, state: "closed", assignee: null },
+      sender: closer, // closer present, but no assignee → no edge
     });
     expect(edges.find((e) => e.type === "resolved_by")).toBeUndefined();
   });
 
-  it("redelivery: mapping the same closed event twice yields identical single resolved_by edge", () => {
+  it("redelivery: same closed event twice → identical single resolved_by edge", () => {
     const event = {
       action: "closed",
-      issue: { ...baseIssue, state: "closed" },
-      sender: closer,
+      issue: { ...baseIssue, state: "closed", assignee },
     };
     const first = mapIssueEvent(event);
     const second = mapIssueEvent(event);

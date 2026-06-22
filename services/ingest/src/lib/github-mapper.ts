@@ -50,11 +50,15 @@ export function mapIssueEvent(event: IssueEvent): GraphPayload {
     });
   }
 
-  if (isResolved(event) && event.sender) {
-    nodes.push(personNode(event.sender));
+  // resolved_by credits the ASSIGNEE — who owned the work — consistent with
+  // Jira, NOT the closer. Crediting the closer collapses all resolutions onto
+  // whoever clicks "close" (often one admin), the same volume-bias the Jira
+  // mapping avoids. Skip when there is no assignee; never fall back to the closer.
+  if (isResolved(event) && issue.assignee !== null) {
+    // The assignee node was already added by the assigned_to block above.
     edges.push({
       fromExternalId: issueNode.externalId,
-      toExternalId: String(event.sender.id),
+      toExternalId: String(issue.assignee.id),
       type: "resolved_by",
     });
   }

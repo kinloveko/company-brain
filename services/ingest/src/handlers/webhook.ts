@@ -2,41 +2,20 @@ import type {
   APIGatewayProxyEventV2,
   APIGatewayProxyResultV2,
 } from "aws-lambda";
-import { handleInbound, decodeApiGatewayBody } from "../lib/receiver.js";
-import { SqsQueue } from "../lib/queue.js";
+import { loadSecretsIntoEnv } from "../lib/secrets.js";
 
-// API Gateway (HTTP API) → webhook receiver Lambda. Verifies, extracts the tiny
-// locator, enqueues to SQS. The raw bytes are reconstructed from API Gateway's
-// (possibly base64) body BEFORE verification — HMAC is verified against the
-// exact bytes, never weakened.
-const queue = SqsQueue.fromEnv();
-
-function sourceFromPath(path: string | undefined): string {
-  if (path?.endsWith("/webhooks/github")) return "github";
-  if (path?.endsWith("/webhooks/jira")) return "jira";
-  return "";
-}
+// Lambda entry (SAM points here). Fetch SSM secrets into process.env FIRST,
+// then dynamically import the env-dependent core — so env validation runs with
+// secrets present and still fail-fasts. Local: loadSecretsIntoEnv is a no-op.
+type Core = (e: APIGatewayProxyEventV2) => Promise<APIGatewayProxyResultV2>;
+let core: Core | undefined;
 
 export async function handler(
   event: APIGatewayProxyEventV2,
 ): Promise<APIGatewayProxyResultV2> {
-  const source = sourceFromPath(event.rawPath);
-  const raw = decodeApiGatewayBody(event.body, event.isBase64Encoded ?? false);
-
-  const result = handleInbound(
-    source,
-    raw,
-    event.headers ?? {},
-    event.queryStringParameters ?? {},
-  );
-
-  if (result.status === 200 && result.message) {
-    await queue.enqueue(result.message);
+  if (core === undefined) {
+    await loadSecretsIntoEnv();
+    core = (await import("./webhook-core.js")).handler;
   }
-
-  const body =
-    result.status === 200
-      ? { ok: true }
-      : { error: result.status === 401 ? "unauthorized" : "bad request" };
-  return { statusCode: result.status, body: JSON.stringify(body) };
+  return core(event);
 }

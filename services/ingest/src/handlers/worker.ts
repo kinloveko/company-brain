@@ -1,33 +1,16 @@
 import type { SQSEvent, SQSBatchResponse } from "aws-lambda";
-import { IngestMessageSchema } from "../lib/messages.js";
-import { processMessage } from "../lib/process-message.js";
-import { buildProcessDeps } from "../lib/worker-deps.js";
+import { loadSecretsIntoEnv } from "../lib/secrets.js";
 
-// SQS event source → worker Lambda. One record per message. Failures are
-// reported per-message (ReportBatchItemFailures) so a single poison message
-// does not replay the whole batch; SQS redelivers it until maxReceiveCount,
-// then the DLQ catches it.
-const log = {
-  info: (o: object) => console.log(JSON.stringify(o)),
-  warn: (o: object) => console.warn(JSON.stringify(o)),
-  error: (o: object) => console.error(JSON.stringify(o)),
-};
-const deps = buildProcessDeps(log);
+// Lambda entry (SAM points here). Fetch SSM secrets into process.env FIRST,
+// then dynamically import the env-dependent core — so env validation runs with
+// secrets present and still fail-fasts. Local: loadSecretsIntoEnv is a no-op.
+type Core = (e: SQSEvent) => Promise<SQSBatchResponse>;
+let core: Core | undefined;
 
 export async function handler(event: SQSEvent): Promise<SQSBatchResponse> {
-  const batchItemFailures: { itemIdentifier: string }[] = [];
-  for (const record of event.Records) {
-    try {
-      const msg = IngestMessageSchema.parse(JSON.parse(record.body));
-      await processMessage(msg, deps);
-    } catch (err) {
-      log.error({
-        msg: "worker.record_failed",
-        messageId: record.messageId,
-        err: err instanceof Error ? err.message : String(err),
-      });
-      batchItemFailures.push({ itemIdentifier: record.messageId });
-    }
+  if (core === undefined) {
+    await loadSecretsIntoEnv();
+    core = (await import("./worker-core.js")).handler;
   }
-  return { batchItemFailures };
+  return core(event);
 }

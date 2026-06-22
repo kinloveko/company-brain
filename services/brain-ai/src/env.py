@@ -1,12 +1,17 @@
 from __future__ import annotations
 
-from dotenv import find_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    # Config comes from the process environment first — how AWS/SSM injects
+    # DATABASE_URL and the API keys in deployment. For local dev only, fall
+    # back to the single root .env via an explicit relative path, matching
+    # services/ingest/load-env.ts. No find_dotenv() / upward filesystem walk:
+    # that risks picking up a shadow services/*/.env and behaves differently
+    # in a container where the working dir and file tree differ.
     model_config = SettingsConfigDict(
-        env_file=find_dotenv() or None,
+        env_file="../../.env",
         env_file_encoding="utf-8",
         extra="ignore",
     )

@@ -6,10 +6,10 @@ import Fastify from "fastify";
 import rawBody from "fastify-raw-body";
 import { env } from "./env.js";
 import { healthRoutes } from "./routes/health.js";
-import { githubWebhookRoutes } from "./routes/webhooks/github.js";
-import { jiraWebhookRoutes } from "./routes/webhooks/jira.js";
+import { webhookRoutes } from "./routes/webhooks.js";
+import type { Queue } from "./lib/queue.js";
 
-export function buildApp() {
+export function buildApp(queue: Queue) {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
@@ -19,11 +19,11 @@ export function buildApp() {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  app.register(rawBody, { global: true, encoding: "utf8", runFirst: true });
+  // encoding: false → rawBody is a Buffer, so HMAC verifies the exact bytes.
+  app.register(rawBody, { global: true, encoding: false, runFirst: true });
 
   app.register(healthRoutes);
-  app.register(githubWebhookRoutes);
-  app.register(jiraWebhookRoutes);
+  app.register(webhookRoutes(queue));
 
   return app;
 }

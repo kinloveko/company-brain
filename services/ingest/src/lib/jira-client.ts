@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JiraIssueSchema, type JiraIssue } from "../schemas/jira.js";
 
 // ── config (scoped env validation) ────────────────────────────────────────────
 // Validated here rather than in the global env.ts so the webhook server and
@@ -27,6 +28,26 @@ export function loadJiraConfig(): JiraConfig {
     throw new Error(`Invalid Jira write config — check env vars: ${fields}`);
   }
   return result.data;
+}
+
+// ── re-fetch (worker reads fresh state from the tiny SQS locator) ─────────────
+
+export async function fetchJiraIssue(
+  idOrKey: string,
+  config: JiraConfig = loadJiraConfig(),
+): Promise<JiraIssue> {
+  const auth = Buffer.from(`${config.email}:${config.token}`).toString("base64");
+  const res = await fetch(`${config.baseUrl}/rest/api/3/issue/${idOrKey}`, {
+    headers: { authorization: `Basic ${auth}`, accept: "application/json" },
+  });
+  if (!res.ok) {
+    throw new Error(`Jira issue fetch failed (HTTP ${res.status})`);
+  }
+  const parsed = JiraIssueSchema.safeParse(await res.json());
+  if (!parsed.success) {
+    throw new Error("Jira issue response failed validation");
+  }
+  return parsed.data;
 }
 
 // ── request / response types ──────────────────────────────────────────────────

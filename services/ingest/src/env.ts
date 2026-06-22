@@ -6,10 +6,20 @@ const schema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
   DATABASE_URL: z.string().url(),
-  REDIS_URL: z.string().url(),
   GITHUB_WEBHOOK_SECRET: z.string().min(1),
   JIRA_WEBHOOK_SECRET: z.string().min(1),
   BRAIN_AI_URL: z.string().url().default("http://localhost:8000"),
+  // SQS queue the receiver enqueues to and the worker consumes. Optional so the
+  // process can boot without it (e.g. health only); the queue client fails
+  // fast with a clear error if an enqueue/consume is attempted without it.
+  SQS_QUEUE_URL: z.string().url().optional(),
+  AWS_REGION: z.string().min(1).default("ap-southeast-1"),
+  // Override the SQS endpoint for local dev against LocalStack.
+  SQS_ENDPOINT: z.string().url().optional(),
+  // Read-only-on-issues GitHub PAT used to RE-FETCH issue state in the worker
+  // (tiny SQS message carries only {repo, number, action}). Injected from SSM
+  // in deploy; optional locally.
+  GITHUB_API_TOKEN: z.string().optional(),
   // Master switch for auto-triage assignment. Suggest-only (false) is the
   // safe default — see docs/decisions.md. z.coerce.boolean() is unsafe here
   // ("false" would coerce to true), so accept an explicit literal.

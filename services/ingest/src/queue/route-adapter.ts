@@ -1,6 +1,5 @@
 import { GithubAdapter } from "../adapters/github.js";
 import { JiraAdapter } from "../adapters/jira.js";
-import { gcalAdapter } from "../adapters/gcal.js";
 import type { GraphPayload, SourceAdapter } from "../lib/adapter.js";
 import { env } from "../env.js";
 
@@ -16,6 +15,5 @@ function processRaw<T>(adapter: SourceAdapter<T>, raw: unknown): GraphPayload | 
 export function routeToAdapter(source: string, raw: unknown): GraphPayload | null {
   if (source === "github") return processRaw(githubAdapter, raw);
   if (source === "jira") return processRaw(jiraAdapter, raw);
-  if (source === "gcal") return processRaw(gcalAdapter, raw);
   return null;
 }

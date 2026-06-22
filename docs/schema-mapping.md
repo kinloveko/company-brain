@@ -49,7 +49,11 @@ assignee, or the status is not in the done category.
 
 ---
 
-## Google Calendar (planned — Milestone 2)
+## Google Calendar (descoped from deploy)
+
+> Descoped from the deploy build (GitHub + Jira only). The adapter/poller code is
+> removed but preserved in git history; the source-adapter pattern supports
+> re-adding it. Mapping retained below for reference.
 
 | Event type | Trigger | Nodes produced | Edges |
 |---|---|---|---|

@@ -42,14 +42,6 @@ const jiraPayload = {
   },
 };
 
-const gcalPayload = {
-  id: "evt-1",
-  summary: "Team sync",
-  status: "confirmed",
-  start: { dateTime: "2026-06-15T10:00:00Z" },
-  end: { dateTime: "2026-06-15T10:30:00Z" },
-};
-
 describe("routeToAdapter", () => {
   it("routes github source to issue GraphPayload", () => {
     const result = routeToAdapter("github", githubPayload);
@@ -65,11 +57,8 @@ describe("routeToAdapter", () => {
     expect(result?.nodes[0]?.source).toBe("jira");
   });
 
-  it("routes gcal source to meeting GraphPayload", () => {
-    const result = routeToAdapter("gcal", gcalPayload);
-    expect(result).not.toBeNull();
-    expect(result?.nodes[0]?.type).toBe("meeting");
-    expect(result?.nodes[0]?.source).toBe("gcal");
+  it("returns null for gcal source (descoped from deploy)", () => {
+    expect(routeToAdapter("gcal", { id: "evt-1" })).toBeNull();
   });
 
   it("returns null for unknown source", () => {

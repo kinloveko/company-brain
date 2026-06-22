@@ -19,6 +19,7 @@ Act as a senior engineer with 20 years of experience doing a careful code review
 ## Architecture map
 
 - `services/ingest` — TypeScript (Fastify). Webhook receivers + BullMQ sync workers. Validates and upserts into the graph.
+- Google Calendar is **descoped from the deploy** (GitHub + Jira only). The gcal adapter/poller code is removed from the build but preserved in git history; the source-adapter pattern supports re-adding it later.
 - `services/brain-ai` — Python (FastAPI). Embeddings, semantic search, graph-RAG answering, eval suite.
 - `services/mcp-server` — TypeScript. MCP tools: `search_brain`, `get_entity_context`, `who_knows_about`, `ask_brain`.
 - `dashboard` — React + Vite + Recharts.

@@ -51,7 +51,7 @@ export type TriageOutcome =
   | { action: "assigned"; key: string; assignee: string }
   | { action: "suggested"; key: string; suggestedOwner: string | null };
 
-const TRIAGE_FLAG = "no confident owner — needs manual triage";
+const TRIAGE_FLAG = "No confident owner — needs manual triage";
 
 // ── orchestrator ──────────────────────────────────────────────────────────────
 // observe -> decide -> act. Never throws: triage is best-effort augmentation
@@ -86,7 +86,11 @@ export async function runAutoTriage(
       return { action: "skipped", reason: "already-triggered" };
     }
   } catch (err) {
-    deps.log.error({ msg: "triage.has_triggered_failed", githubExternalId, err });
+    deps.log.error({
+      msg: "triage.has_triggered_failed",
+      githubExternalId,
+      err,
+    });
     return { action: "skipped", reason: "idempotency-check-failed" };
   }
 
@@ -122,14 +126,14 @@ export async function runAutoTriage(
   // Compose description with a flag explaining the disposition.
   let prefix: string;
   if (winner === null) {
-    prefix = `⚠ ${TRIAGE_FLAG}.`;
+    prefix = `${TRIAGE_FLAG}.`;
   } else if (willAssign) {
     prefix = `Auto-assigned to ${winner.person.label}.`;
   } else if (!deps.autoAssign) {
     prefix = `Suggested owner: ${winner.person.label} (auto-assign disabled).`;
   } else {
     // confident but the winner has no Jira identity to assign to
-    prefix = `⚠ Suggested owner ${winner.person.label} has no Jira identity — assign manually.`;
+    prefix = `Suggested owner ${winner.person.label} has no Jira identity — assign manually.`;
   }
   const description = `${prefix}\n\n${body}`;
 
@@ -176,7 +180,11 @@ export async function runAutoTriage(
       jiraKey: result.key,
       assignee: winner.person.label,
     });
-    return { action: "assigned", key: result.key, assignee: winner.person.external_id };
+    return {
+      action: "assigned",
+      key: result.key,
+      assignee: winner.person.external_id,
+    };
   }
 
   deps.log.info({

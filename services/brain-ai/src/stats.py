@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -7,8 +8,15 @@ from pathlib import Path
 import psycopg
 from pydantic import BaseModel
 
-# queries/ lives at the repo root: services/brain-ai/src/stats.py -> parents[3].
-QUERIES_DIR = Path(__file__).resolve().parents[3] / "queries"
+# Where the analytics SQL lives. In a container the repo layout is gone, so the
+# path is injected via QUERIES_DIR (the image sets it to /app/queries). For
+# local dev it falls back to the repo root: services/brain-ai/src -> parents[3].
+_QUERIES_ENV = os.environ.get("QUERIES_DIR")
+QUERIES_DIR = (
+    Path(_QUERIES_ENV)
+    if _QUERIES_ENV
+    else Path(__file__).resolve().parents[3] / "queries"
+)
 
 
 @lru_cache(maxsize=None)

@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# brain-ai as a container-image Lambda. Build from the REPO ROOT context
+# (docker build -f services/brain-ai/Dockerfile.lambda .) so queries/ is included.
+#
+# Two stages: install deps in the AWS SAM build image for python3.11 — it is
+# Amazon Linux 2 (same glibc as the Lambda runtime) with a compiler + modern
+# pip, so the selected/compiled wheels load on the Lambda base. A Debian builder
+# picks glibc-2.28 wheels that fail on the AL2 Lambda runtime. Then copy the deps
+# into the AWS Lambda Python base (which ships the Runtime Interface Client).
+# Secrets come from SSM at cold start (src/secrets.py) — none are baked.
+
+FROM public.ecr.aws/sam/build-python3.11:latest AS build
+WORKDIR /build
+COPY services/brain-ai/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -t /opt/python
+
+FROM public.ecr.aws/lambda/python:3.11
+COPY --from=build /opt/python ${LAMBDA_TASK_ROOT}
+COPY services/brain-ai/src ${LAMBDA_TASK_ROOT}/src
+COPY queries ${LAMBDA_TASK_ROOT}/queries
+ENV QUERIES_DIR=${LAMBDA_TASK_ROOT}/queries
+CMD ["src.lambda_handler.handler"]

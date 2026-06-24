@@ -1,0 +1,53 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  brain-ai container-image Lambda (FastAPI via Mangum) with a public Function URL.
+  Standalone stack — the ingest stack (S5) consumes the Function URL output.
+  Secrets are fetched from SSM /company-brain/prod/* at cold start.
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: ECR image URI (with tag or digest) for the brain-ai Lambda.
+
+Resources:
+  BrainAiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: company-brain-brain-ai
+      PackageType: Image
+      ImageUri: !Ref ImageUri
+      Architectures: [x86_64]
+      MemorySize: 1024
+      Timeout: 30
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: ["*"]
+          AllowMethods: ["GET", "POST"]
+          AllowHeaders: ["content-type"]
+      # CloudWatch Logs is added by SAM automatically. Below: ONLY read the prod
+      # SSM params, and decrypt ONLY via SSM (kms:ViaService) — nothing broader.
+      Policies:
+        - Statement:
+            - Sid: ReadProdSsmParams
+              Effect: Allow
+              Action:
+                - ssm:GetParameter
+                - ssm:GetParameters
+                - ssm:GetParametersByPath
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/company-brain/prod/*"
+            - Sid: DecryptOnlyViaSsm
+              Effect: Allow
+              Action: kms:Decrypt
+              Resource: "*"
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub "ssm.${AWS::Region}.amazonaws.com"
+
+Outputs:
+  FunctionUrl:
+    Description: brain-ai HTTPS endpoint (worker + MCP + dashboard call this).
+    Value: !GetAtt BrainAiFunctionUrl.FunctionUrl
+  FunctionName:
+    Value: !Ref BrainAiFunction

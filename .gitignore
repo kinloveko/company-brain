@@ -150,3 +150,5 @@ __pycache__/
 services/ingest/gcal-credentials.json
 services/ingest/gcal-token.json
 services/ingest/gcal-sync-cursor.json
+
+.aws-sam/

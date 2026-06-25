@@ -1,0 +1,139 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  ingest stack — HTTP API (webhook receiver) -> SQS -> worker Lambda.
+  Standalone; consumes brain-ai's Function URL as a parameter. Secrets are
+  fetched from SSM /company-brain/prod/* at cold start (no secrets in env).
+
+Parameters:
+  BrainAiUrl:
+    Type: String
+    Description: brain-ai Lambda Function URL (worker calls it for embed + who_knows).
+  AutoAssign:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Auto-triage assignment switch (safe default false, ADR-004).
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures: [arm64]
+    MemorySize: 512
+
+Resources:
+  IngestDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: company-brain-ingest-dlq
+      MessageRetentionPeriod: 1209600 # 14 days
+
+  IngestQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: company-brain-ingest
+      VisibilityTimeout: 180 # >> worker timeout (30s)
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt IngestDLQ.Arn
+        maxReceiveCount: 5
+
+  WebhookFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [src/handlers/webhook.ts]
+        Format: cjs
+        External: ["@aws-sdk/*"]
+        Target: es2022
+        Minify: true
+        Sourcemap: false
+    Properties:
+      FunctionName: company-brain-ingest-webhook
+      CodeUri: ../services/ingest
+      Handler: webhook.handler
+      Timeout: 10
+      Environment:
+        Variables:
+          SQS_QUEUE_URL: !Ref IngestQueue
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt IngestQueue.QueueName
+        - Statement:
+            - Effect: Allow
+              Action: [ssm:GetParameter, ssm:GetParameters, ssm:GetParametersByPath]
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/company-brain/prod/*"
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: "*"
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub "ssm.${AWS::Region}.amazonaws.com"
+      Events:
+        Github:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /webhooks/github
+            Method: POST
+        Jira:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /webhooks/jira
+            Method: POST
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [src/handlers/worker.ts]
+        Format: cjs
+        External: ["@aws-sdk/*"]
+        Target: es2022
+        Minify: true
+        Sourcemap: false
+    Properties:
+      FunctionName: company-brain-ingest-worker
+      CodeUri: ../services/ingest
+      Handler: worker.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          BRAIN_AI_URL: !Ref BrainAiUrl
+          AUTO_ASSIGN: !Ref AutoAssign
+          WHO_KNOWS_MIN_CONFIDENT_SCORE: "0.7"
+          WHO_KNOWS_CONFIDENT_MARGIN: "0.15"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [ssm:GetParameter, ssm:GetParameters, ssm:GetParametersByPath]
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/company-brain/prod/*"
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: "*"
+              Condition:
+                StringEquals:
+                  kms:ViaService: !Sub "ssm.${AWS::Region}.amazonaws.com"
+      Events:
+        Sqs:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt IngestQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+
+Outputs:
+  ApiBaseUrl:
+    Description: Webhook base URL — GitHub -> /webhooks/github, Jira -> /webhooks/jira
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  QueueUrl:
+    Value: !Ref IngestQueue
+  DlqUrl:
+    Value: !Ref IngestDLQ

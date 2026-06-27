@@ -94,14 +94,17 @@ def entity_endpoint(req: EntityRequest) -> EntityContext:
 
 
 @app.post("/who-knows", response_model=list[PersonRank])
-def who_knows_endpoint(req: WhoKnowsRequest) -> list[PersonRank]:
-    return do_who_knows(
-        req.topic,
-        _embedder,
-        settings.DATABASE_URL,
-        req.limit,
-        relation=req.relation,
-    )
+def who_knows_endpoint(req: WhoKnowsRequest) -> list[PersonRank] | JSONResponse:
+    try:
+        return do_who_knows(
+            req.topic,
+            _embedder,
+            settings.DATABASE_URL,
+            req.limit,
+            relation=req.relation,
+        )
+    except EmbedBusyError:
+        return _BUSY_RESPONSE
 
 
 @app.post("/embed-node", response_model=EmbedNodeResponse)

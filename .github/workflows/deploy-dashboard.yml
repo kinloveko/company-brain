@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "dashboard/**"
+      - ".github/workflows/deploy-dashboard.yml"
+  workflow_dispatch:
 
 permissions:
   id-token: write   # required for OIDC token exchange

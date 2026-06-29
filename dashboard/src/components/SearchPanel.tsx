@@ -17,7 +17,17 @@ function getDeepLink(r: SearchResult): string | null {
   return null;
 }
 
-export function SearchContent() {
+export interface SearchTabState {
+  query: string;
+  setQuery: (q: string) => void;
+  results: SearchResult[] | null;
+  error: string | null;
+  loading: boolean;
+  hasResults: boolean;
+  handleSearch: (e: FormEvent<HTMLFormElement>) => Promise<void>;
+}
+
+export function useSearchTab(): SearchTabState {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,55 +61,66 @@ export function SearchContent() {
     }
   };
 
+  return {
+    query,
+    setQuery,
+    results,
+    error,
+    loading,
+    hasResults: results !== null || error !== null || loading,
+    handleSearch,
+  };
+}
+
+export function SearchInput({ tab }: { tab: SearchTabState }) {
   return (
-    <>
-      <form onSubmit={handleSearch} className="input-row">
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search nodes by meaning…"
-          disabled={loading}
-        />
-        <button type="submit" disabled={loading || query.trim() === ""}>
-          {loading ? "…" : "Search"}
-        </button>
-      </form>
+    <form onSubmit={tab.handleSearch} className="input-row">
+      <input
+        type="text"
+        value={tab.query}
+        onChange={(e) => tab.setQuery(e.target.value)}
+        placeholder="Search nodes by meaning…"
+        disabled={tab.loading}
+      />
+      <button type="submit" disabled={tab.loading || tab.query.trim() === ""}>
+        {tab.loading ? "…" : "Search"}
+      </button>
+    </form>
+  );
+}
 
-      {error !== null && <p className="error">{error}</p>}
+export function SearchResults({ tab }: { tab: SearchTabState }) {
+  if (tab.loading) return <p className="muted">Searching…</p>;
+  if (tab.error !== null) return <p className="error">{tab.error}</p>;
+  if (tab.results === null) return null;
+  if (tab.results.length === 0) return <p className="muted">No results.</p>;
 
-      {results !== null && results.length === 0 && (
-        <p className="muted">No results.</p>
-      )}
-
-      {results !== null && results.length > 0 && (
-        <ul className="result-list">
-          {results.map((r) => {
-            const link = getDeepLink(r);
-            return (
-              <li key={r.id} className="result-card">
-                <div className="result-header">
-                  <span className="badge">{r.source}</span>
-                  <span className="badge badge--type">{r.type}</span>
-                  <span className="score">{(r.score * 100).toFixed(1)}%</span>
-                  {link !== null && (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ext-link"
-                      aria-label={`Open in ${r.source}`}
-                    >
-                      <ExtLinkIcon />
-                    </a>
-                  )}
-                </div>
-                <p className="result-label">{r.label}</p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
+  return (
+    <ul className="result-list">
+      {tab.results.map((r) => {
+        const link = getDeepLink(r);
+        return (
+          <li key={r.id} className="result-card">
+            <div className="result-header">
+              <span className="badge">{r.source}</span>
+              <span className="badge badge--type">{r.type}</span>
+              <span className="score">{(r.score * 100).toFixed(1)}%</span>
+              {link !== null && (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ext-link"
+                  aria-label={`Open in ${r.source}`}
+                >
+                  <ExtLinkIcon />
+                </a>
+              )}
+            </div>
+            <p className="result-label">{r.label}</p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

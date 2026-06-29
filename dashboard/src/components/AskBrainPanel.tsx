@@ -74,12 +74,7 @@ function SourceCard({ s }: { s: SourceCitation }) {
   );
 }
 
-interface SourceSectionProps {
-  label: string;
-  sources: SourceCitation[];
-}
-
-function SourceSection({ label, sources }: SourceSectionProps) {
+function SourceSection({ label, sources }: { label: string; sources: SourceCitation[] }) {
   if (sources.length === 0) return null;
   return (
     <div className="ask-sources-section">
@@ -93,7 +88,41 @@ function SourceSection({ label, sources }: SourceSectionProps) {
   );
 }
 
-export function AskBrainContent() {
+function renderSources(sources: AskResponse["sources"], submittedQuestion: string) {
+  if (sources.length === 0) return null;
+
+  const showPersons = isPeopleQuery(submittedQuestion);
+  const persons = sources.filter((s) => s.type.toLowerCase() === "person");
+  const tickets = sources.filter((s) => s.type.toLowerCase() !== "person");
+
+  return (
+    <div className="ask-sources">
+      {showPersons ? (
+        <>
+          <SourceSection label="Sources" sources={tickets} />
+          <SourceSection label="People" sources={persons} />
+        </>
+      ) : tickets.length > 0 ? (
+        <SourceSection label="Sources" sources={tickets} />
+      ) : (
+        <p className="muted">No issue sources found.</p>
+      )}
+    </div>
+  );
+}
+
+export interface AskTabState {
+  question: string;
+  setQuestion: (q: string) => void;
+  submittedQuestion: string;
+  result: AskResponse | null;
+  error: string | null;
+  loading: boolean;
+  hasResults: boolean;
+  handleSubmit: (e: FormEvent<HTMLFormElement>) => Promise<void>;
+}
+
+export function useAskTab(): AskTabState {
   const [question, setQuestion] = useState("");
   const [submittedQuestion, setSubmittedQuestion] = useState("");
   const [result, setResult] = useState<AskResponse | null>(null);
@@ -129,59 +158,54 @@ export function AskBrainContent() {
     }
   };
 
-  const renderSources = (sources: AskResponse["sources"]) => {
-    if (sources.length === 0) return null;
-
-    const showPersons = isPeopleQuery(submittedQuestion);
-    const persons = sources.filter((s) => s.type.toLowerCase() === "person");
-    const tickets = sources.filter((s) => s.type.toLowerCase() !== "person");
-
-    return (
-      <div className="ask-sources">
-        {showPersons ? (
-          <>
-            <SourceSection label="Sources" sources={tickets} />
-            <SourceSection label="People" sources={persons} />
-          </>
-        ) : tickets.length > 0 ? (
-          <SourceSection label="Sources" sources={tickets} />
-        ) : (
-          <p className="muted">No issue sources found.</p>
-        )}
-      </div>
-    );
+  return {
+    question,
+    setQuestion,
+    submittedQuestion,
+    result,
+    error,
+    loading,
+    hasResults: result !== null || error !== null || loading,
+    handleSubmit,
   };
+}
+
+export function AskInput({ tab }: { tab: AskTabState }) {
+  return (
+    <form onSubmit={tab.handleSubmit} className="ask-form">
+      <textarea
+        className="ask-textarea"
+        value={tab.question}
+        onChange={(e) => tab.setQuestion(e.target.value)}
+        placeholder="Ask a question about your GitHub and Jira data…"
+        rows={3}
+        disabled={tab.loading}
+      />
+      <button
+        type="submit"
+        className="ask-submit"
+        disabled={tab.loading || tab.question.trim() === ""}
+      >
+        {tab.loading ? "Thinking…" : "Ask"}
+      </button>
+    </form>
+  );
+}
+
+export function AskResults({ tab }: { tab: AskTabState }) {
+  if (tab.loading) return <p className="muted">Thinking…</p>;
+  if (tab.error !== null) return <p className="error">{tab.error}</p>;
+  if (tab.result === null) return null;
 
   return (
-    <>
-      <form onSubmit={handleSubmit} className="ask-form">
-        <textarea
-          className="ask-textarea"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask a question about your GitHub and Jira data…"
-          rows={3}
-          disabled={loading}
-        />
-        <button
-          type="submit"
-          className="ask-submit"
-          disabled={loading || question.trim() === ""}
-        >
-          {loading ? "Thinking…" : "Ask"}
-        </button>
-      </form>
-
-      {error !== null && <p className="error">{error}</p>}
-
-      {result !== null && (
-        <div className="ask-result">
-          <div className="ask-answer">
-            <Markdown>{result.answer}</Markdown>
-          </div>
-          {renderSources(result.sources)}
+    <div className="ask-result">
+      <div className="ask-answer-block">
+        <h4 className="answer-label">Answer</h4>
+        <div className="ask-answer">
+          <Markdown>{tab.result.answer}</Markdown>
         </div>
-      )}
-    </>
+      </div>
+      {renderSources(tab.result.sources, tab.submittedQuestion)}
+    </div>
   );
 }

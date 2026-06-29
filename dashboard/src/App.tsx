@@ -12,14 +12,32 @@ interface AppLayoutProps {
 }
 
 function AppLayout({ mode, onToggle }: AppLayoutProps) {
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const closeDrawer = () => setIsDrawerOpen(false);
+
   return (
     <ThemeContext.Provider value={mode}>
-      <TopBar mode={mode} onToggle={onToggle} />
+      <TopBar
+        mode={mode}
+        onToggle={onToggle}
+        isDrawerOpen={isDrawerOpen}
+        onDrawerToggle={() => setIsDrawerOpen((prev) => !prev)}
+      />
       <div className="app-shell">
-        <Sidebar />
+        <Sidebar
+          isOpen={isDrawerOpen}
+          onClose={closeDrawer}
+          mode={mode}
+          onToggle={onToggle}
+        />
         <main className="page-content">
           <Outlet />
         </main>
+        <div
+          className={`sidebar-scrim${isDrawerOpen ? " sidebar-scrim--visible" : ""}`}
+          onClick={closeDrawer}
+          aria-hidden="true"
+        />
       </div>
     </ThemeContext.Provider>
   );

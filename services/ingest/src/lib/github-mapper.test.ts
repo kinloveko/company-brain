@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { IssueEvent } from "../schemas/github.js";
-import { mapIssueEvent } from "./github-mapper.js";
+import type { IssueEvent, GithubRestPullRequest, GithubRestPullRequestReview } from "../schemas/github.js";
+import { mapIssueEvent, mapPullRequestEvent, mapPullRequestReviewEvent } from "./github-mapper.js";
 
 const baseIssue: IssueEvent["issue"] = {
   id: 1,
@@ -115,5 +115,97 @@ describe("mapIssueEvent resolved_by", () => {
     const second = mapIssueEvent(event);
     expect(first.edges.filter((e) => e.type === "resolved_by")).toHaveLength(1);
     expect(second.edges).toEqual(first.edges);
+  });
+});
+
+const basePR: GithubRestPullRequest = {
+  id: 9001,
+  number: 99,
+  title: "Add feature X",
+  body: "This adds feature X",
+  html_url: "https://github.com/owner/repo/pull/99",
+  state: "open",
+  merged: null,
+  user: { id: 200, login: "author", avatar_url: "https://avatars.githubusercontent.com/u/200" },
+};
+
+describe("mapPullRequestEvent", () => {
+  it("maps pull_request node with correct type, label, externalId", () => {
+    const { nodes } = mapPullRequestEvent(basePR);
+    const prNode = nodes.find((n) => n.type === "pull_request");
+    expect(prNode?.type).toBe("pull_request");
+    expect(prNode?.label).toBe("Add feature X");
+    expect(prNode?.externalId).toBe("9001");
+  });
+
+  it("maps author as person node", () => {
+    const { nodes } = mapPullRequestEvent(basePR);
+    const person = nodes.find((n) => n.type === "person");
+    expect(person?.label).toBe("author");
+    expect(person?.externalId).toBe("200");
+  });
+
+  it("emits authored edge from pull_request to person", () => {
+    const { edges } = mapPullRequestEvent(basePR);
+    expect(edges[0]?.type).toBe("authored");
+    expect(edges[0]?.fromExternalId).toBe("9001");
+    expect(edges[0]?.toExternalId).toBe("200");
+  });
+
+  it("emits authored edge", () => {
+    const { edges } = mapPullRequestEvent(basePR);
+    expect(edges.find((e) => e.type === "authored")).toBeDefined();
+  });
+
+  it("stores merged in pull_request node properties", () => {
+    const merged = { ...basePR, merged: true };
+    const { nodes } = mapPullRequestEvent(merged);
+    expect(nodes.find((n) => n.type === "pull_request")?.properties["merged"]).toBe(true);
+  });
+
+  it("redelivery: same event twice → identical output", () => {
+    const first = mapPullRequestEvent(basePR);
+    const second = mapPullRequestEvent(basePR);
+    expect(first).toEqual(second);
+  });
+});
+
+const baseReview: GithubRestPullRequestReview = {
+  id: 7890,
+  user: { id: 300, login: "reviewer", avatar_url: "https://avatars.githubusercontent.com/u/300" },
+  state: "approved",
+};
+
+describe("mapPullRequestReviewEvent", () => {
+  it("maps reviewer as person node", () => {
+    const { nodes } = mapPullRequestReviewEvent(baseReview, basePR);
+    const person = nodes.find((n) => n.type === "person");
+    expect(person?.label).toBe("reviewer");
+    expect(person?.externalId).toBe("300");
+  });
+
+  it("defensively upserts the PR node", () => {
+    const { nodes } = mapPullRequestReviewEvent(baseReview, basePR);
+    expect(nodes.some((n) => n.type === "pull_request")).toBe(true);
+  });
+
+  it("emits reviewed edge from pull_request to reviewer", () => {
+    const { edges } = mapPullRequestReviewEvent(baseReview, basePR);
+    expect(edges[0]?.type).toBe("reviewed");
+    expect(edges[0]?.fromExternalId).toBe("9001");
+    expect(edges[0]?.toExternalId).toBe("300");
+  });
+
+  it("all review states produce a reviewed edge", () => {
+    for (const state of ["approved", "changes_requested", "commented"]) {
+      const { edges } = mapPullRequestReviewEvent({ ...baseReview, state }, basePR);
+      expect(edges.find((e) => e.type === "reviewed")).toBeDefined();
+    }
+  });
+
+  it("redelivery: same review twice → identical output (idempotent)", () => {
+    const first = mapPullRequestReviewEvent(baseReview, basePR);
+    const second = mapPullRequestReviewEvent(baseReview, basePR);
+    expect(first).toEqual(second);
   });
 });

@@ -22,13 +22,31 @@ const ghOpenIssue = {
   html_url: "https://github.com/o/r/issues/42",
   state: "open",
   assignee: null,
-  closed_by: null,
+};
+
+const ghOpenPR = {
+  id: 9001,
+  number: 99,
+  title: "Add feature X",
+  body: "desc",
+  html_url: "https://github.com/o/r/pull/99",
+  state: "open",
+  merged: null,
+  user: { id: 200, login: "author", avatar_url: "https://avatars.githubusercontent.com/u/200" },
+};
+
+const ghReview = {
+  id: 7890,
+  user: { id: 300, login: "reviewer", avatar_url: "https://avatars.githubusercontent.com/u/300" },
+  state: "approved",
 };
 
 function makeDeps(over: Partial<ProcessDeps> = {}): ProcessDeps {
   return {
     fetchJiraIssue: vi.fn().mockResolvedValue(jiraIssue),
     fetchGithubIssue: vi.fn().mockResolvedValue(ghOpenIssue),
+    fetchGithubPR: vi.fn().mockResolvedValue(ghOpenPR),
+    fetchGithubPRReview: vi.fn().mockResolvedValue(ghReview),
     persist: vi.fn().mockResolvedValue(["node-1"]),
     embed: vi.fn().mockResolvedValue(undefined),
     triage: vi.fn().mockResolvedValue(undefined),
@@ -47,25 +65,51 @@ describe("processMessage", () => {
     expect(deps.triage).not.toHaveBeenCalled();
   });
 
-  it("github opened: re-fetches by repo+number, persists, embeds, triages", async () => {
+  it("github issue opened: re-fetches by repo+number, persists, embeds, triages", async () => {
     const deps = makeDeps();
-    await processMessage({ source: "github", repo: "o/r", number: 42, action: "opened" }, deps);
+    await processMessage({ source: "github", eventType: "issue", repo: "o/r", number: 42, action: "opened" }, deps);
     expect(deps.fetchGithubIssue).toHaveBeenCalledWith("o/r", 42);
     expect(deps.persist).toHaveBeenCalled();
     expect(deps.embed).toHaveBeenCalledWith(["node-1"]);
     expect(deps.triage).toHaveBeenCalledTimes(1);
   });
 
-  it("github closed: persists + embeds but does NOT triage", async () => {
+  it("github issue closed: persists + embeds but does NOT triage", async () => {
     const deps = makeDeps({
       fetchGithubIssue: vi.fn().mockResolvedValue({
         ...ghOpenIssue,
         state: "closed",
-        closed_by: { id: 9, login: "closer", avatar_url: "https://avatars.githubusercontent.com/u/9" },
       }),
     });
-    await processMessage({ source: "github", repo: "o/r", number: 42, action: "closed" }, deps);
+    await processMessage({ source: "github", eventType: "issue", repo: "o/r", number: 42, action: "closed" }, deps);
     expect(deps.persist).toHaveBeenCalled();
+    expect(deps.triage).not.toHaveBeenCalled();
+  });
+
+  it("github pull_request: fetches PR, persists, embeds — no triage", async () => {
+    const deps = makeDeps();
+    await processMessage({ source: "github", eventType: "pull_request", repo: "o/r", number: 99, action: "opened" }, deps);
+    expect(deps.fetchGithubPR).toHaveBeenCalledWith("o/r", 99);
+    expect(deps.fetchGithubIssue).not.toHaveBeenCalled();
+    expect(deps.persist).toHaveBeenCalled();
+    expect(deps.embed).toHaveBeenCalledWith(["node-1"]);
+    expect(deps.triage).not.toHaveBeenCalled();
+  });
+
+  it("github pull_request_review: fetches review + PR in parallel, persists, embeds", async () => {
+    const deps = makeDeps();
+    await processMessage({
+      source: "github",
+      eventType: "pull_request_review",
+      repo: "o/r",
+      prNumber: 99,
+      reviewId: 7890,
+    }, deps);
+    expect(deps.fetchGithubPRReview).toHaveBeenCalledWith("o/r", 99, 7890);
+    expect(deps.fetchGithubPR).toHaveBeenCalledWith("o/r", 99);
+    expect(deps.fetchGithubIssue).not.toHaveBeenCalled();
+    expect(deps.persist).toHaveBeenCalled();
+    expect(deps.embed).toHaveBeenCalledWith(["node-1"]);
     expect(deps.triage).not.toHaveBeenCalled();
   });
 });

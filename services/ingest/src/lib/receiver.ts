@@ -1,5 +1,6 @@
 import { GithubAdapter } from "../adapters/github.js";
 import { JiraAdapter } from "../adapters/jira.js";
+import { PullRequestEventSchema, PullRequestReviewEventSchema } from "../schemas/github.js";
 import { env } from "../env.js";
 import type { IngestMessage } from "./messages.js";
 
@@ -11,6 +12,13 @@ const HANDLED_GITHUB_ACTIONS = new Set([
   "assigned",
   "unassigned",
 ]);
+
+const HANDLED_PR_ACTIONS = new Set([
+  "opened",
+  "closed",
+  "reopened",
+]);
+
 const HANDLED_JIRA_EVENTS = new Set([
   "jira:issue_created",
   "jira:issue_updated",
@@ -67,15 +75,58 @@ export function handleInbound(
 ): InboundResult {
   if (source === "github") {
     if (!deps.github.verify(rawBody, headers)) return { status: 401 };
-    const parsed = deps.github.parse(parseJson(rawBody));
-    if (!parsed.success) return { status: 400 };
-    const { action, issue, repository } = parsed.data;
+
+    const payload = parseJson(rawBody);
+    const githubEvent =
+      typeof headers["x-github-event"] === "string"
+        ? headers["x-github-event"]
+        : undefined;
+
+    if (githubEvent === "pull_request_review") {
+      const result = PullRequestReviewEventSchema.safeParse(payload);
+      if (!result.success) return { status: 400 };
+      if (result.data.action !== "submitted") return { status: 200 };
+      const { review, pull_request: pr, repository } = result.data;
+      return {
+        status: 200,
+        message: {
+          source: "github",
+          eventType: "pull_request_review",
+          repo: repository.full_name,
+          prNumber: pr.number,
+          reviewId: review.id,
+        },
+      };
+    }
+
+    if (githubEvent === "pull_request") {
+      const result = PullRequestEventSchema.safeParse(payload);
+      if (!result.success) return { status: 400 };
+      const { action, pull_request: pr, repository } = result.data;
+      if (!HANDLED_PR_ACTIONS.has(action)) return { status: 200 };
+      return {
+        status: 200,
+        message: {
+          source: "github",
+          eventType: "pull_request",
+          repo: repository.full_name,
+          number: pr.number,
+          action,
+        },
+      };
+    }
+
+    // Default: issues event (x-github-event: issues or header absent).
+    const issueResult = deps.github.parse(payload);
+    if (!issueResult.success) return { status: 400 };
+    const { action, issue, repository } = issueResult.data;
     if (!HANDLED_GITHUB_ACTIONS.has(action)) return { status: 200 };
     if (!repository) return { status: 400 };
     return {
       status: 200,
       message: {
         source: "github",
+        eventType: "issue",
         repo: repository.full_name,
         number: issue.number,
         action,

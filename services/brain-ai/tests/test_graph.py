@@ -93,10 +93,11 @@ def _who_rows(
     triples: list[tuple[str, str, float]],
     source: str = "jira",
     external_id: str = "acc-1",
+    edge_type: str = "resolved_by",
 ) -> list[tuple[object, ...]]:
-    # row: (person_id, label, source, external_id, via_id, via_label, sim)
+    # row: (person_id, label, source, external_id, via_id, via_label, edge_type, sim)
     return [
-        (person_id, "Kenneth Dela Cruz", source, external_id, vid, vlabel, sim)
+        (person_id, "Kenneth Dela Cruz", source, external_id, vid, vlabel, edge_type, sim)
         for vid, vlabel, sim in triples
     ]
 
@@ -135,11 +136,11 @@ def test_who_knows_focused_beats_volume_after_threshold() -> None:
     embedder.embed.return_value = [[0.1] * 1024]
     focused, volume = str(uuid.uuid4()), str(uuid.uuid4())
     rows = [
-        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T1", 0.72),
-        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T2", 0.61),
+        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T1", "resolved_by", 0.72),
+        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T2", "resolved_by", 0.61),
         # volume's loose tickets were filtered out by the SQL threshold; only
         # one grazing ticket remains.
-        (volume, "Volume", "jira", "acc-v", str(uuid.uuid4()), "L1", 0.41),
+        (volume, "Volume", "jira", "acc-v", str(uuid.uuid4()), "L1", "resolved_by", 0.41),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -208,11 +209,11 @@ def test_who_knows_dedupes_via_and_ranks_by_score() -> None:
     alice, bob = str(uuid.uuid4()), str(uuid.uuid4())
     via1, via2 = str(uuid.uuid4()), str(uuid.uuid4())
     rows = [
-        (alice, "Alice", "jira", "acc-a", via1, "Ticket A", 0.5),
+        (alice, "Alice", "jira", "acc-a", via1, "Ticket A", "resolved_by", 0.5),
         # duplicate via — must not double-count
-        (alice, "Alice", "jira", "acc-a", via1, "Ticket A", 0.5),
-        (alice, "Alice", "jira", "acc-a", via2, "Ticket B", 0.5),
-        (bob, "Bob", "jira", "acc-b", via1, "Ticket A", 0.5),
+        (alice, "Alice", "jira", "acc-a", via1, "Ticket A", "resolved_by", 0.5),
+        (alice, "Alice", "jira", "acc-a", via2, "Ticket B", "resolved_by", 0.5),
+        (bob, "Bob", "jira", "acc-b", via1, "Ticket A", "resolved_by", 0.5),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -234,7 +235,7 @@ def test_who_knows_respects_limit() -> None:
     for i in range(4):
         pid = str(uuid.uuid4())
         rows.append(
-            (pid, f"Person {i}", "jira", f"acc-{i}", str(uuid.uuid4()), "Ticket", 0.5)
+            (pid, f"Person {i}", "jira", f"acc-{i}", str(uuid.uuid4()), "Ticket", "resolved_by", 0.5)
         )
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -245,3 +246,82 @@ def test_who_knows_respects_limit() -> None:
         result = who_knows_about("x", embedder, "postgresql://test", limit=2)
 
     assert len(result) == 2
+
+
+def test_who_knows_edge_weight_resolved_by_outscores_reviewed_at_equal_sim() -> None:
+    # Regression: resolved_by (weight=1.0) must outscore reviewed (weight=0.4)
+    # when both connections have identical cosine similarity to the query.
+    embedder = MagicMock()
+    embedder.embed.return_value = [[0.1] * 1024]
+    alice, bob = str(uuid.uuid4()), str(uuid.uuid4())
+    via_a, via_b = str(uuid.uuid4()), str(uuid.uuid4())
+    rows = [
+        (alice, "Alice", "github", "acc-a", via_a, "PR #1", "resolved_by", 0.6),
+        (bob, "Bob", "github", "acc-b", via_b, "PR #2", "reviewed", 0.6),
+    ]
+
+    with patch("src.graph.psycopg.connect") as connect:
+        conn = MagicMock()
+        connect.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = rows
+
+        result = who_knows_about("auth bug", embedder, "postgresql://test")
+
+    assert len(result) == 2
+    assert result[0].person.label == "Alice"
+    assert result[1].person.label == "Bob"
+    # resolved_by weight=1.0: score = round(0.6 * 1.0, 4) = 0.6
+    # reviewed weight=0.4:   score = round(0.6 * 0.4, 4) = 0.24
+    assert result[0].score == 0.6
+    assert result[1].score == 0.24
+    assert result[0].score > result[1].score
+
+
+def test_who_knows_authored_weight_between_resolved_by_and_reviewed() -> None:
+    # authored (weight=0.7) should score between resolved_by (1.0) and reviewed (0.4).
+    embedder = MagicMock()
+    embedder.embed.return_value = [[0.1] * 1024]
+    alice, bob, carol = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    rows = [
+        (alice, "Alice", "github", "acc-a", str(uuid.uuid4()), "PR #1", "resolved_by", 0.6),
+        (bob, "Bob", "github", "acc-b", str(uuid.uuid4()), "PR #2", "authored", 0.6),
+        (carol, "Carol", "github", "acc-c", str(uuid.uuid4()), "PR #3", "reviewed", 0.6),
+    ]
+
+    with patch("src.graph.psycopg.connect") as connect:
+        conn = MagicMock()
+        connect.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = rows
+
+        result = who_knows_about("feature work", embedder, "postgresql://test")
+
+    assert len(result) == 3
+    labels = [r.person.label for r in result]
+    assert labels == ["Alice", "Bob", "Carol"]
+    # scores: 0.6, 0.42, 0.24
+    assert result[0].score == 0.6
+    assert result[1].score == round(0.6 * 0.7, 4)
+    assert result[2].score == round(0.6 * 0.4, 4)
+    assert result[0].score > result[1].score > result[2].score
+
+
+def test_who_knows_unknown_edge_type_defaults_to_weight_1() -> None:
+    # Future edge types not in the weight map should default to weight 1.0,
+    # preserving backward-compat behaviour.
+    embedder = MagicMock()
+    embedder.embed.return_value = [[0.1] * 1024]
+    pid = str(uuid.uuid4())
+    rows = [
+        (pid, "Alice", "github", "acc-a", str(uuid.uuid4()), "Some node", "assigned_to", 0.5),
+    ]
+
+    with patch("src.graph.psycopg.connect") as connect:
+        conn = MagicMock()
+        connect.return_value.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = rows
+
+        result = who_knows_about("topic", embedder, "postgresql://test")
+
+    assert len(result) == 1
+    # default weight 1.0 → score = round(0.5 * 1.0, 4) = 0.5
+    assert result[0].score == 0.5

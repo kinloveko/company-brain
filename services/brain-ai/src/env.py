@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     # between on-topic (>=0.43) and off-topic (<=0.28) resolved tickets.
     WHO_KNOWS_RELEVANCE_THRESHOLD: float = 0.40
 
+    # Edge-type weights for who_knows_about scoring. resolved_by is strongest
+    # (closed+assigned work = clear ownership); authored next (PR author = deep
+    # familiarity); reviewed lightest (reviewer = familiarity, not ownership).
+    # Unknown edge types default to 1.0 so existing behaviour is preserved.
+    WHO_KNOWS_WEIGHT_RESOLVED_BY: float = 1.0
+    WHO_KNOWS_WEIGHT_AUTHORED: float = 0.7
+    WHO_KNOWS_WEIGHT_REVIEWED: float = 0.4
+
     # Comma-separated allowlist of browser origins permitted to call the API.
     # Override in deployment (e.g. the cloud dashboard origin) without code change.
     CORS_ALLOW_ORIGINS: str = "http://localhost:5173,http://localhost:4173"

@@ -1,8 +1,13 @@
-import { mapIssueEvent } from "./github-mapper.js";
+import { mapIssueEvent, mapPullRequestEvent, mapPullRequestReviewEvent } from "./github-mapper.js";
 import { mapJiraIssueEvent } from "./jira-mapper.js";
 import type { GraphEdge, GraphNode } from "./adapter.js";
 import type { IngestMessage } from "./messages.js";
-import type { IssueEvent, GithubRestIssue } from "../schemas/github.js";
+import type {
+  IssueEvent,
+  GithubRestIssue,
+  GithubRestPullRequest,
+  GithubRestPullRequestReview,
+} from "../schemas/github.js";
 import type { JiraIssue, JiraIssueEvent } from "../schemas/jira.js";
 
 export interface ProcessLogger {
@@ -15,6 +20,8 @@ export interface ProcessLogger {
 export interface ProcessDeps {
   fetchJiraIssue(id: string): Promise<JiraIssue>;
   fetchGithubIssue(repo: string, issueNumber: number): Promise<GithubRestIssue>;
+  fetchGithubPR(repo: string, prNumber: number): Promise<GithubRestPullRequest>;
+  fetchGithubPRReview(repo: string, prNumber: number, reviewId: number): Promise<GithubRestPullRequestReview>;
   persist(nodes: GraphNode[], edges: GraphEdge[]): Promise<string[]>;
   embed(nodeIds: string[]): Promise<void>;
   triage(rawEvent: unknown): Promise<void>;
@@ -44,7 +51,44 @@ export async function processMessage(
     return;
   }
 
-  // github
+  // github — branch on eventType
+  if (msg.eventType === "pull_request_review") {
+    // Fetch review + PR in parallel; both are needed to build the edge.
+    const [review, pr] = await Promise.all([
+      deps.fetchGithubPRReview(msg.repo, msg.prNumber, msg.reviewId),
+      deps.fetchGithubPR(msg.repo, msg.prNumber),
+    ]);
+    const { nodes, edges } = mapPullRequestReviewEvent(review, pr);
+    const ids = await deps.persist(nodes, edges);
+    await deps.embed(ids);
+    deps.log.info({
+      msg: "processed",
+      source: "github",
+      eventType: "pull_request_review",
+      repo: msg.repo,
+      prNumber: msg.prNumber,
+      reviewId: msg.reviewId,
+    });
+    return;
+  }
+
+  if (msg.eventType === "pull_request") {
+    const pr = await deps.fetchGithubPR(msg.repo, msg.number);
+    const { nodes, edges } = mapPullRequestEvent(pr);
+    const ids = await deps.persist(nodes, edges);
+    await deps.embed(ids);
+    deps.log.info({
+      msg: "processed",
+      source: "github",
+      eventType: "pull_request",
+      repo: msg.repo,
+      number: msg.number,
+      action: msg.action,
+    });
+    return;
+  }
+
+  // issue (msg.eventType === "issue")
   const ghIssue = await deps.fetchGithubIssue(msg.repo, msg.number);
   const event: IssueEvent = {
     action: msg.action,

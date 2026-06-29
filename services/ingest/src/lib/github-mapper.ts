@@ -1,5 +1,10 @@
 import type { GraphEdge, GraphNode, GraphPayload } from "./adapter.js";
-import type { GithubUser, IssueEvent } from "../schemas/github.js";
+import type {
+  GithubUser,
+  IssueEvent,
+  GithubRestPullRequest,
+  GithubRestPullRequestReview,
+} from "../schemas/github.js";
 
 function personNode(user: GithubUser): GraphNode {
   return {
@@ -64,4 +69,69 @@ export function mapIssueEvent(event: IssueEvent): GraphPayload {
   }
 
   return { nodes, edges };
+}
+
+// Maps a re-fetched PR to a pull_request node + author person node + authored
+// edge. Safe to call for any action — idempotent via ON CONFLICT.
+export function mapPullRequestEvent(pr: GithubRestPullRequest): GraphPayload {
+  const prNode: GraphNode = {
+    source: "github",
+    externalId: String(pr.id),
+    type: "pull_request",
+    label: pr.title,
+    properties: {
+      number: pr.number,
+      html_url: pr.html_url,
+      state: pr.state,
+      body: pr.body,
+      merged: pr.merged,
+    },
+  };
+
+  const author = personNode(pr.user);
+
+  return {
+    nodes: [prNode, author],
+    edges: [
+      {
+        fromExternalId: prNode.externalId,
+        toExternalId: author.externalId,
+        type: "authored",
+      },
+    ],
+  };
+}
+
+// Maps a re-fetched review + PR to a reviewed edge. Defensively upserts the PR
+// node in case the pull_request.opened event hasn't been processed yet.
+export function mapPullRequestReviewEvent(
+  review: GithubRestPullRequestReview,
+  pr: GithubRestPullRequest,
+): GraphPayload {
+  const prNode: GraphNode = {
+    source: "github",
+    externalId: String(pr.id),
+    type: "pull_request",
+    label: pr.title,
+    properties: {
+      number: pr.number,
+      html_url: pr.html_url,
+      state: pr.state,
+      body: pr.body,
+      merged: pr.merged,
+    },
+  };
+
+  const reviewer = personNode(review.user);
+
+  return {
+    nodes: [prNode, reviewer],
+    edges: [
+      {
+        fromExternalId: prNode.externalId,
+        toExternalId: reviewer.externalId,
+        type: "reviewed",
+      },
+    ],
+  };
 }

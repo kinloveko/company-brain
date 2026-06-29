@@ -119,6 +119,15 @@ def get_entity_context(name: str, db_url: str) -> EntityContext:
     )
 
 
+def _weight_for(edge_type: str) -> float:
+    weights = {
+        "resolved_by": settings.WHO_KNOWS_WEIGHT_RESOLVED_BY,
+        "authored": settings.WHO_KNOWS_WEIGHT_AUTHORED,
+        "reviewed": settings.WHO_KNOWS_WEIGHT_REVIEWED,
+    }
+    return weights.get(edge_type, 1.0)
+
+
 def who_knows_about(
     topic: str,
     embedder: Embedder,
@@ -130,9 +139,9 @@ def who_knows_about(
     """Rank people by the content relevance of their connected tickets.
 
     For each person, sum the cosine similarities (to the query) of their
-    connected tickets that clear ``relevance_threshold``. Closeness drives the
-    ranking; count is only a tiebreaker (more genuinely-relevant tickets add
-    more). ``relation`` restricts the edge type (e.g. ``"resolved_by"``).
+    connected tickets that clear ``relevance_threshold``, weighted by edge type.
+    Closeness drives the ranking; count is only a tiebreaker.
+    ``relation`` restricts the edge type (e.g. ``"resolved_by"``).
     """
     threshold = (
         relevance_threshold
@@ -155,6 +164,7 @@ def who_knows_about(
             WITH q AS (SELECT %s::vector AS v)
             SELECT p.id, p.label, p.source, p.external_id,
                    n.id AS via_id, n.label AS via_label,
+                   e.type AS edge_type,
                    1 - (n.embedding <=> q.v) AS sim
             FROM edges e
             CROSS JOIN q
@@ -174,7 +184,7 @@ def who_knows_about(
     seen_via: dict[str, set[str]] = {}
     scores: dict[str, float] = {}
     via_labels: dict[str, list[str]] = {}
-    for pid_raw, plabel, psource, pexternal_id, via_id_raw, via_label, sim in rows:
+    for pid_raw, plabel, psource, pexternal_id, via_id_raw, via_label, edge_type, sim in rows:
         pid = str(pid_raw)
         via_id = str(via_id_raw)
         if pid not in seen_via:
@@ -191,7 +201,7 @@ def who_knows_about(
         # A node can connect via several edges; count each contributing node once.
         if via_id not in seen_via[pid]:
             seen_via[pid].add(via_id)
-            scores[pid] += float(sim)
+            scores[pid] += float(sim) * _weight_for(str(edge_type))
             via_labels[pid].append(str(via_label))
 
     ranked = [

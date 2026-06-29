@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
+import Markdown from "react-markdown";
 import { api, BrainAiBusyError } from "../api/client";
 import {
   AskResponseSchema,
@@ -9,15 +10,6 @@ import {
 import { JIRA_BASE_URL, jiraBrowseUrl } from "../api/urls";
 import { ExtLinkIcon } from "./icons";
 
-function buildPills(kp: SourceCitation["key_properties"]): string[] {
-  const pills: string[] = [];
-  if (kp.key !== null) pills.push(kp.key);
-  else if (kp.number !== null) pills.push(`#${kp.number}`);
-  if (kp.status !== null) pills.push(kp.status);
-  if (kp.priority !== null) pills.push(kp.priority);
-  return pills;
-}
-
 function getCitationLink(s: SourceCitation): string | null {
   if (s.source === "jira" && s.key_properties.key !== null && JIRA_BASE_URL !== "") {
     return jiraBrowseUrl(s.key_properties.key);
@@ -26,35 +18,42 @@ function getCitationLink(s: SourceCitation): string | null {
 }
 
 function SourceCard({ s }: { s: SourceCitation }) {
-  const pills = buildPills(s.key_properties);
+  const { key, number, status, priority } = s.key_properties;
+  const identifier = key ?? (number !== null ? `#${number}` : null);
   const link = getCitationLink(s);
+  const isDone = status !== null && status.toLowerCase() === "done";
+
   return (
     <li className="source-card">
-      <div className="source-header">
-        <span className="badge">{s.source}</span>
-        <span className="badge badge--type">{s.type}</span>
-        <span className="source-label">{s.label}</span>
+      <div className="source-card-top">
+        {identifier !== null && (
+          <span className="source-key">{identifier}</span>
+        )}
         {link !== null && (
           <a
             href={link}
             target="_blank"
             rel="noopener noreferrer"
-            className="ext-link"
+            className="ext-link source-ext-link"
             aria-label="Open in Jira"
           >
             <ExtLinkIcon />
           </a>
         )}
       </div>
-      {pills.length > 0 && (
-        <div className="source-pills">
-          {pills.map((p) => (
-            <span key={p} className="source-pill">
-              {p}
-            </span>
-          ))}
-        </div>
-      )}
+      <p className="source-label">{s.label}</p>
+      <div className="source-meta">
+        <span className="source-badge">{s.source}</span>
+        <span className="source-badge">{s.type}</span>
+        {status !== null && (
+          <span className={`source-status${isDone ? " source-status--done" : ""}`}>
+            {status}
+          </span>
+        )}
+        {priority !== null && (
+          <span className="source-priority">{priority}</span>
+        )}
+      </div>
     </li>
   );
 }
@@ -117,7 +116,9 @@ export function AskBrainContent() {
 
       {result !== null && (
         <div className="ask-result">
-          <p className="ask-answer">{result.answer}</p>
+          <div className="ask-answer">
+            <Markdown>{result.answer}</Markdown>
+          </div>
           {result.sources.length > 0 && (
             <div className="ask-sources">
               <h4>Sources</h4>

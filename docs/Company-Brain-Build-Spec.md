@@ -7,8 +7,7 @@ webhooks and polling APIs into a Postgres-based knowledge graph. It exposes
 that graph via an MCP server so AI agents can query it, and surfaces insights
 on a React dashboard.
 
-Target: portfolio capstone for a Forward Deployed Engineer role. Code quality
-is part of the deliverable.
+Side project. Code quality is part of the deliverable.
 
 ---
 

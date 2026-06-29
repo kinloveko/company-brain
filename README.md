@@ -2,6 +2,11 @@
 
 [![CI](https://github.com/kinloveko/company-brain/actions/workflows/ci.yml/badge.svg)](https://github.com/kinloveko/company-brain/actions/workflows/ci.yml)
 
+
+https://github.com/user-attachments/assets/9f8c3956-e290-439c-bf0c-6b0b96b076fd
+<img width="665" height="252" alt="Screenshot 2026-06-29 105734" src="https://github.com/user-attachments/assets/e5661716-85e7-474f-af72-7a911d8b342f" />
+
+
 When a GitHub issue arrives, who should own it? Not the person with the most
 open tickets — the person whose resolved history is most semantically similar
 to the new problem. Company Brain syncs GitHub and Jira through webhooks into

@@ -1,15 +1,28 @@
+import { Link } from "react-router-dom";
 import type { Mode } from "../ThemeContext";
 import { GITHUB_REPO_URL, JIRA_BASE_URL } from "../api/urls";
 
-function BrainIcon() {
+function GraphNodeIcon() {
   return (
     <svg
-      viewBox="0 0 20 20"
-      fill="currentColor"
+      viewBox="0 0 32 20"
+      width="32"
+      height="20"
+      fill="none"
       aria-hidden="true"
-      className="logo-icon"
+      className="graph-icon"
     >
-      <path d="M10 3a3.5 3.5 0 0 0-3.18 2.04A3 3 0 0 0 4 8a3 3 0 0 0 1.5 2.6V13a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3v-2.4A3 3 0 0 0 16 8a3 3 0 0 0-2.82-2.96A3.5 3.5 0 0 0 10 3zm0 1.5a2 2 0 0 1 1.94 1.5H8.06A2 2 0 0 1 10 4.5zM7.5 7.5h5A1.5 1.5 0 0 1 14 9a1.5 1.5 0 0 1-1 1.42V13a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 7 13v-2.58A1.5 1.5 0 0 1 6 9a1.5 1.5 0 0 1 1.5-1.5z" />
+      <polyline
+        points="2,17 9,11 17,14 28,3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="2" cy="17" r="2" fill="currentColor" />
+      <circle cx="9" cy="11" r="2" fill="currentColor" />
+      <circle cx="17" cy="14" r="2" fill="currentColor" />
+      <circle cx="28" cy="3" r="2" fill="currentColor" />
     </svg>
   );
 }
@@ -83,13 +96,13 @@ export function TopBar({ mode, onToggle }: TopBarProps) {
   return (
     <div className="top-bar">
       <div className="top-bar-inner">
-        <a href="/" className="wordmark" aria-label="Company Brain">
-          <span className="logo-badge">
-            <BrainIcon />
+        <Link to="/" className="wordmark" aria-label="CompanyBrain home">
+          <GraphNodeIcon />
+          <span className="wordmark-text">
+            <span className="wordmark-company">Company</span>
+            <span className="wordmark-brain">Brain</span>
           </span>
-          <span className="wordmark-text">Company Brain</span>
-          <span className="version-tag">v1</span>
-        </a>
+        </Link>
 
         <nav className="top-bar-actions" aria-label="External links and settings">
           <a

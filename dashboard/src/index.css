@@ -102,40 +102,25 @@ body {
   text-decoration: none;
 }
 
-.logo-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--text-1);
-  color: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.graph-icon {
+  color: var(--accent);
   flex-shrink: 0;
 }
 
-.logo-icon {
-  width: 17px;
-  height: 17px;
-}
-
 .wordmark-text {
-  font-family: var(--font-serif);
-  font-size: 19px;
-  font-weight: 500;
-  color: var(--text-1);
-  letter-spacing: -0.01em;
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1;
 }
 
-.version-tag {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--text-3);
-  letter-spacing: 0.04em;
-  align-self: flex-end;
-  margin-bottom: 2px;
+.wordmark-company {
+  color: var(--text-1);
+}
+
+.wordmark-brain {
+  color: var(--accent);
 }
 
 .top-bar-actions {
@@ -196,13 +181,94 @@ body {
   outline-offset: 2px;
 }
 
-/* ─── Layout ─────────────────────────────────────────────────────────────── */
+/* ─── App shell ──────────────────────────────────────────────────────────── */
 
-.app {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 36px 20px 72px;
+.app-shell {
+  display: flex;
+  min-height: calc(100vh - 56px);
 }
+
+/* ─── Sidebar nav ────────────────────────────────────────────────────────── */
+
+.sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 56px;
+  height: calc(100vh - 56px);
+  overflow-y: auto;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  border-left: 2px solid transparent;
+  transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+
+.sidebar-link:hover {
+  color: var(--text-1);
+  background: var(--accent-subtle);
+}
+
+.sidebar-link--active {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  background: var(--accent-subtle);
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sidebar-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.sidebar-label {
+  flex: 1;
+}
+
+/* ─── Page content ───────────────────────────────────────────────────────── */
+
+.page-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-content-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 72px;
+}
+
+.page-header {
+  margin-bottom: 20px;
+}
+
+.page-tagline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
+  font-style: italic;
+}
+
+/* ─── Data grid ──────────────────────────────────────────────────────────── */
 
 .data-grid {
   display: grid;
@@ -212,6 +278,35 @@ body {
 }
 
 @media (max-width: 720px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+    flex-direction: row;
+    padding: 0 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .sidebar-link {
+    border-left: none;
+    border-bottom: 2px solid transparent;
+    padding: 10px 14px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .sidebar-link--active {
+    border-bottom-color: var(--accent);
+    border-left-color: transparent;
+  }
+
   .data-grid {
     grid-template-columns: 1fr;
   }
@@ -660,9 +755,13 @@ h4 {
   border-radius: 3px;
 }
 
-.ask-sources h4 {
+.ask-sources-section h4 {
   margin-top: 0;
   font-weight: 400;
+}
+
+.ask-sources-section + .ask-sources-section {
+  margin-top: 16px;
 }
 
 /* ─── Source citation cards ──────────────────────────────────────────────── */

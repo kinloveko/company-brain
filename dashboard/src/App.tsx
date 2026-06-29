@@ -1,9 +1,29 @@
 import { useState } from "react";
+import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { ThemeContext, type Mode } from "./ThemeContext";
+import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
-import { BrainWidget } from "./components/BrainWidget";
-import { RecentPanel } from "./components/RecentPanel";
-import { StatsPanel } from "./components/StatsPanel";
+import { AskAIPage } from "./pages/AskAIPage";
+import { DashboardPage } from "./pages/DashboardPage";
+
+interface AppLayoutProps {
+  mode: Mode;
+  onToggle: () => void;
+}
+
+function AppLayout({ mode, onToggle }: AppLayoutProps) {
+  return (
+    <ThemeContext.Provider value={mode}>
+      <TopBar mode={mode} onToggle={onToggle} />
+      <div className="app-shell">
+        <Sidebar />
+        <main className="page-content">
+          <Outlet />
+        </main>
+      </div>
+    </ThemeContext.Provider>
+  );
+}
 
 export function App() {
   const [mode, setMode] = useState<Mode>(() => {
@@ -23,17 +43,13 @@ export function App() {
   };
 
   return (
-    <ThemeContext.Provider value={mode}>
-      <TopBar mode={mode} onToggle={handleToggle} />
-      <div className="app">
-        <main>
-          <BrainWidget />
-          <div className="data-grid">
-            <StatsPanel />
-            <RecentPanel />
-          </div>
-        </main>
-      </div>
-    </ThemeContext.Provider>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<AppLayout mode={mode} onToggle={handleToggle} />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/ask" element={<AskAIPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }

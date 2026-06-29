@@ -10,6 +10,22 @@ import {
 import { JIRA_BASE_URL, jiraBrowseUrl } from "../api/urls";
 import { ExtLinkIcon } from "./icons";
 
+// "who" matched as whole word to avoid false positives ("whole", "whom", etc.)
+const WHO_WORD_RE = /\bwho\b/i;
+const PEOPLE_KEYWORDS = [
+  "assignee",
+  "assign",
+  "best person",
+  "owner",
+  "responsible",
+] as const;
+
+function isPeopleQuery(q: string): boolean {
+  if (WHO_WORD_RE.test(q)) return true;
+  const lower = q.toLowerCase();
+  return PEOPLE_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
 function getCitationLink(s: SourceCitation): string | null {
   if (s.source === "jira" && s.key_properties.key !== null && JIRA_BASE_URL !== "") {
     return jiraBrowseUrl(s.key_properties.key);
@@ -58,8 +74,28 @@ function SourceCard({ s }: { s: SourceCitation }) {
   );
 }
 
+interface SourceSectionProps {
+  label: string;
+  sources: SourceCitation[];
+}
+
+function SourceSection({ label, sources }: SourceSectionProps) {
+  if (sources.length === 0) return null;
+  return (
+    <div className="ask-sources-section">
+      <h4>{label}</h4>
+      <ul className="source-list">
+        {sources.map((s) => (
+          <SourceCard key={s.id} s={s} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function AskBrainContent() {
   const [question, setQuestion] = useState("");
+  const [submittedQuestion, setSubmittedQuestion] = useState("");
   const [result, setResult] = useState<AskResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,6 +105,7 @@ export function AskBrainContent() {
     const q = question.trim();
     if (!q) return;
 
+    setSubmittedQuestion(q);
     setLoading(true);
     setError(null);
     setResult(null);
@@ -90,6 +127,29 @@ export function AskBrainContent() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const renderSources = (sources: AskResponse["sources"]) => {
+    if (sources.length === 0) return null;
+
+    const showPersons = isPeopleQuery(submittedQuestion);
+    const persons = sources.filter((s) => s.type.toLowerCase() === "person");
+    const tickets = sources.filter((s) => s.type.toLowerCase() !== "person");
+
+    return (
+      <div className="ask-sources">
+        {showPersons ? (
+          <>
+            <SourceSection label="Sources" sources={tickets} />
+            <SourceSection label="People" sources={persons} />
+          </>
+        ) : tickets.length > 0 ? (
+          <SourceSection label="Sources" sources={tickets} />
+        ) : (
+          <p className="muted">No issue sources found.</p>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -119,16 +179,7 @@ export function AskBrainContent() {
           <div className="ask-answer">
             <Markdown>{result.answer}</Markdown>
           </div>
-          {result.sources.length > 0 && (
-            <div className="ask-sources">
-              <h4>Sources</h4>
-              <ul className="source-list">
-                {result.sources.map((s) => (
-                  <SourceCard key={s.id} s={s} />
-                ))}
-              </ul>
-            </div>
-          )}
+          {renderSources(result.sources)}
         </div>
       )}
     </>

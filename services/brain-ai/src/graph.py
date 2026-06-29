@@ -184,7 +184,16 @@ def who_knows_about(
     seen_via: dict[str, set[str]] = {}
     scores: dict[str, float] = {}
     via_labels: dict[str, list[str]] = {}
-    for pid_raw, plabel, psource, pexternal_id, via_id_raw, via_label, edge_type, sim in rows:
+    for (
+        pid_raw,
+        plabel,
+        psource,
+        pexternal_id,
+        via_id_raw,
+        via_label,
+        edge_type,
+        sim,
+    ) in rows:
         pid = str(pid_raw)
         via_id = str(via_id_raw)
         if pid not in seen_via:

@@ -97,7 +97,16 @@ def _who_rows(
 ) -> list[tuple[object, ...]]:
     # row: (person_id, label, source, external_id, via_id, via_label, edge_type, sim)
     return [
-        (person_id, "Kenneth Dela Cruz", source, external_id, vid, vlabel, edge_type, sim)
+        (
+            person_id,
+            "Kenneth Dela Cruz",
+            source,
+            external_id,
+            vid,
+            vlabel,
+            edge_type,
+            sim,
+        )
         for vid, vlabel, sim in triples
     ]
 
@@ -136,11 +145,38 @@ def test_who_knows_focused_beats_volume_after_threshold() -> None:
     embedder.embed.return_value = [[0.1] * 1024]
     focused, volume = str(uuid.uuid4()), str(uuid.uuid4())
     rows = [
-        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T1", "resolved_by", 0.72),
-        (focused, "Focused", "jira", "acc-f", str(uuid.uuid4()), "T2", "resolved_by", 0.61),
+        (
+            focused,
+            "Focused",
+            "jira",
+            "acc-f",
+            str(uuid.uuid4()),
+            "T1",
+            "resolved_by",
+            0.72,
+        ),
+        (
+            focused,
+            "Focused",
+            "jira",
+            "acc-f",
+            str(uuid.uuid4()),
+            "T2",
+            "resolved_by",
+            0.61,
+        ),
         # volume's loose tickets were filtered out by the SQL threshold; only
         # one grazing ticket remains.
-        (volume, "Volume", "jira", "acc-v", str(uuid.uuid4()), "L1", "resolved_by", 0.41),
+        (
+            volume,
+            "Volume",
+            "jira",
+            "acc-v",
+            str(uuid.uuid4()),
+            "L1",
+            "resolved_by",
+            0.41,
+        ),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -235,7 +271,16 @@ def test_who_knows_respects_limit() -> None:
     for i in range(4):
         pid = str(uuid.uuid4())
         rows.append(
-            (pid, f"Person {i}", "jira", f"acc-{i}", str(uuid.uuid4()), "Ticket", "resolved_by", 0.5)
+            (
+                pid,
+                f"Person {i}",
+                "jira",
+                f"acc-{i}",
+                str(uuid.uuid4()),
+                "Ticket",
+                "resolved_by",
+                0.5,
+            )
         )
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -283,9 +328,27 @@ def test_who_knows_authored_weight_between_resolved_by_and_reviewed() -> None:
     embedder.embed.return_value = [[0.1] * 1024]
     alice, bob, carol = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
     rows = [
-        (alice, "Alice", "github", "acc-a", str(uuid.uuid4()), "PR #1", "resolved_by", 0.6),
+        (
+            alice,
+            "Alice",
+            "github",
+            "acc-a",
+            str(uuid.uuid4()),
+            "PR #1",
+            "resolved_by",
+            0.6,
+        ),
         (bob, "Bob", "github", "acc-b", str(uuid.uuid4()), "PR #2", "authored", 0.6),
-        (carol, "Carol", "github", "acc-c", str(uuid.uuid4()), "PR #3", "reviewed", 0.6),
+        (
+            carol,
+            "Carol",
+            "github",
+            "acc-c",
+            str(uuid.uuid4()),
+            "PR #3",
+            "reviewed",
+            0.6,
+        ),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:
@@ -312,7 +375,16 @@ def test_who_knows_unknown_edge_type_defaults_to_weight_1() -> None:
     embedder.embed.return_value = [[0.1] * 1024]
     pid = str(uuid.uuid4())
     rows = [
-        (pid, "Alice", "github", "acc-a", str(uuid.uuid4()), "Some node", "assigned_to", 0.5),
+        (
+            pid,
+            "Alice",
+            "github",
+            "acc-a",
+            str(uuid.uuid4()),
+            "Some node",
+            "assigned_to",
+            0.5,
+        ),
     ]
 
     with patch("src.graph.psycopg.connect") as connect:

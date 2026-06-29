@@ -45,11 +45,11 @@ export function useWhoKnowsTab(): WhoKnowsTabState {
       }
       setResults(result.data);
     } catch (err: unknown) {
-      setError(
-        err instanceof BrainAiBusyError
-          ? "Brain-AI busy — try again shortly"
-          : "Query failed",
-      );
+      if (err instanceof BrainAiBusyError) {
+        setError("Brain-AI busy — try again shortly");
+      } else {
+        setResults([]);
+      }
     } finally {
       setLoading(false);
     }

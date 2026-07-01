@@ -2,12 +2,9 @@
 
 ## Overview
 
-Company Brain syncs data from GitHub, Jira, and Google Calendar through
-webhooks and polling APIs into a Postgres-based knowledge graph. It exposes
-that graph via an MCP server so AI agents can query it, and surfaces insights
-on a React dashboard.
+Company Brain syncs GitHub, Jira, Google Calendar data via webhooks + polling APIs into Postgres-based knowledge graph. Exposes graph via MCP server for AI agent queries. Surfaces insights on React dashboard.
 
-Side project. Code quality is part of the deliverable.
+Side project. Code quality part of deliverable.
 
 ---
 
@@ -15,23 +12,21 @@ Side project. Code quality is part of the deliverable.
 
 ### Goal
 
-Stand up the Postgres schema and a running Fastify service that can accept
-and validate inbound data. No webhook logic yet — just the foundation
-everything else builds on.
+Stand up Postgres schema + running Fastify service that accepts/validates inbound data. No webhook logic yet — just foundation everything else builds on.
 
 ### Data Model
 
-Two tables only. Do not add tables without a spec update.
+Two tables only. Don't add tables without spec update.
 
 #### `nodes`
 
-Represents any entity: a GitHub PR, a Jira issue, a calendar event, a person.
+Represents any entity: GitHub PR, Jira issue, calendar event, person.
 
 | Column        | Type                                 | Notes                                            |
 | ------------- | ------------------------------------ | ------------------------------------------------ |
 | `id`          | `uuid` PRIMARY KEY                   | `gen_random_uuid()`                              |
 | `source`      | `text` NOT NULL                      | `github`, `jira`, `gcal`                         |
-| `external_id` | `text` NOT NULL                      | ID from the originating system                   |
+| `external_id` | `text` NOT NULL                      | ID from originating system                       |
 | `type`        | `text` NOT NULL                      | `pull_request`, `issue`, `event`, `person`, etc. |
 | `label`       | `text` NOT NULL                      | Human-readable name/title                        |
 | `properties`  | `jsonb` NOT NULL DEFAULT '{}'        | Arbitrary source-specific fields                 |
@@ -44,7 +39,7 @@ Index on `(source, type)` for filtered queries.
 
 #### `edges`
 
-Represents a directed relationship between two nodes.
+Directed relationship between two nodes.
 
 | Column       | Type                                                   | Notes                                                     |
 | ------------ | ------------------------------------------------------ | --------------------------------------------------------- |
@@ -71,12 +66,12 @@ Requires `pgvector` extension (`CREATE EXTENSION IF NOT EXISTS vector`).
 - Zod env validation at startup — `PORT`, `LOG_LEVEL`, `DATABASE_URL`
 - ESLint (flat config) + Prettier
 
-No webhook receivers in this milestone.
+No webhook receivers this milestone.
 
 ### Definition of Done
 
-1. `tsc --noEmit` passes with zero errors
-2. ESLint passes with zero errors
+1. `tsc --noEmit` passes, zero errors
+2. ESLint passes, zero errors
 3. `GET /health` returns `200 { status: "ok" }`
-4. Migration file runs cleanly against a fresh Postgres instance
-5. `nodes` and `edges` tables exist with correct columns, constraints, and indexes
+4. Migration file runs clean against fresh Postgres instance
+5. `nodes` and `edges` tables exist w/ correct columns, constraints, indexes

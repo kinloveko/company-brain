@@ -1,7 +1,6 @@
 # Source → Graph Schema Mapping
 
-Canonical mapping from each source's webhook/API payload to node types and
-edges in the `nodes` / `edges` tables.
+Canonical mapping: each source's webhook/API payload → node types + edges in `nodes` / `edges` tables.
 
 ---
 
@@ -11,13 +10,12 @@ edges in the `nodes` / `edges` tables.
 |---|---|---|---|
 | `issues` | `opened`, `edited`, `closed`, `reopened`, `assigned`, `unassigned` | `issue` (the issue), `person` (assignee, if present) | `issue` → `assigned_to` → `person`, `issue` → `resolved_by` → `person` |
 
-**`resolved_by`** is created on `action === "closed"` for a plain issue (no
-`merged` field), or for a PR only when `merged === true`. A PR closed without
-merging is abandoned, not resolved, and produces no edge. The target is the
-**assignee** — who owned the work — **consistent with Jira and not the closer**
-(crediting the closer would collapse all resolutions onto whoever closes
-issues, the same volume-bias). Skipped when there is no assignee; there is no
-closer fallback.
+**`resolved_by`**: created on `action === "closed"` for plain issue (no
+`merged` field), or PR only when `merged === true`. PR closed unmerged =
+abandoned, not resolved — no edge. Target = **assignee** — owned work —
+**consistent w/ Jira, not closer** (crediting closer collapses all
+resolutions onto whoever closes issues, same volume-bias). Skipped if no
+assignee; no closer fallback.
 
 **Node fields:**
 
@@ -34,13 +32,12 @@ closer fallback.
 |---|---|---|---|
 | `jira:issue_created` / `jira:issue_updated` | issue webhook | `issue` (the ticket), `person` (assignee), `person` (reporter), `person` (resolver, on done transition) | `issue` → `assigned_to` → `person`, `issue` → `reported_by` → `person`, `issue` → `resolved_by` → `person` |
 
-**`resolved_by`** is created on `jira:issue_updated` when the issue's
-`status.statusCategory.key === "done"`. The target is **`fields.assignee`** —
-the person who owned the work — **not** the webhook actor (`user`). In many
-workflows a single lead/admin performs every Done transition, so the actor
-would attribute all resolutions to one account and make `who_knows_about`
-useless; the assignee is the meaningful signal. Skipped when there is no
-assignee, or the status is not in the done category.
+**`resolved_by`**: created on `jira:issue_updated` when issue's
+`status.statusCategory.key === "done"`. Target = **`fields.assignee`** —
+owner of work — **not** webhook actor (`user`). Many workflows: single
+lead/admin performs every Done transition — actor would attribute all
+resolutions to one account, break `who_knows_about`; assignee = real signal.
+Skipped if no assignee, or status not done category.
 
 **Node fields:**
 
@@ -53,9 +50,9 @@ assignee, or the status is not in the done category.
 
 ## Google Calendar (descoped from deploy)
 
-> Descoped from the deploy build (GitHub + Jira only). The adapter/poller code is
-> removed but preserved in git history; the source-adapter pattern supports
-> re-adding it. Mapping retained below for reference.
+> Descoped from deploy build (GitHub + Jira only). Adapter/poller code
+> removed, preserved in git history; source-adapter pattern supports
+> re-adding. Mapping kept below for reference.
 
 | Event type | Trigger | Nodes produced | Edges |
 |---|---|---|---|
@@ -72,7 +69,7 @@ assignee, or the status is not in the done category.
 
 ## Identity resolution
 
-`person` nodes are keyed by `(source, external_id)` per source independently:
+`person` nodes keyed by `(source, external_id)`, per source independently:
 
 | Source | `external_id` for a person |
 |---|---|
@@ -80,8 +77,7 @@ assignee, or the status is not in the done category.
 | Jira | `accountId` (string) |
 | Google Calendar | `attendee.email` |
 
-Cross-source deduplication (e.g., the same human appearing as a GitHub user
-and a Jira account) is **deferred**. A future identity resolution pass will
-match persons across sources using email or display name heuristics and merge
-their nodes. Until then, one human may have up to three `person` nodes, one
-per source.
+Cross-source dedup (e.g. same human as GitHub user + Jira account) —
+**deferred**. Future identity resolution pass: match persons across sources
+via email/display-name heuristics, merge nodes. Until then: one human may
+hold up to three `person` nodes, one per source.
